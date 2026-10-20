@@ -449,10 +449,10 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   </div>
   <div class="stamp">DEPLOYED<small>2026-10-19 · VERIFIED</small></div>
   <div class="title-block reveal">
-    <div class="tb"><div class="tb-k">Report Date / 报告日期</div><div class="tb-v">2026-10-19</div></div>
+    <div class="tb"><div class="tb-k">Report Date / 报告日期</div><div class="tb-v">2026-10-20</div></div>
     <div class="tb"><div class="tb-k">Scope / 改动范围</div><div class="tb-v"><code>proxy/stream.go</code></div></div>
     <div class="tb"><div class="tb-k">Endpoint / 目标端点</div><div class="tb-v"><code>POST /v1/responses</code></div></div>
-    <div class="tb"><div class="tb-k">Status / 交付状态</div><div class="tb-v">8 单测通过 · 容器已上线</div></div>
+    <div class="tb"><div class="tb-k">Status / 交付状态</div><div class="tb-v">8 单测 + 多轮实测通过 · 容器已上线</div></div>
   </div>
 </section>
 
@@ -461,7 +461,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2622</span>
     <span class="doc-sec">Section 01 — Symptom &amp; Failure Chain</span>
-    <span class="doc-pg">02 / 08</span>
+    <span class="doc-pg">02 / 11</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -517,7 +517,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2622</span>
     <span class="doc-sec">Section 02 — Protocol Deviation &amp; Community Evidence</span>
-    <span class="doc-pg">03 / 08</span>
+    <span class="doc-pg">03 / 11</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -625,7 +625,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2622</span>
     <span class="doc-sec">Section 03 — Internal Path Audit &amp; Design Selection</span>
-    <span class="doc-pg">04 / 08</span>
+    <span class="doc-pg">04 / 11</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -697,7 +697,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2622</span>
     <span class="doc-sec">Section 04 — Five Engineering Invariants</span>
-    <span class="doc-pg">05 / 08</span>
+    <span class="doc-pg">05 / 11</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -764,7 +764,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2622</span>
     <span class="doc-sec">Section 05 — Implementation in proxy/stream.go</span>
-    <span class="doc-pg">06 / 08</span>
+    <span class="doc-pg">06 / 11</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -849,7 +849,7 @@ isResponses := endpoint == <span class="hl">"/responses"</span>
   <div class="s-top">
     <span class="doc-no">TD-2622</span>
     <span class="doc-sec">Section 06 — Before &amp; After Stream Trace</span>
-    <span class="doc-pg">07 / 08</span>
+    <span class="doc-pg">07 / 11</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -940,19 +940,265 @@ isResponses := endpoint == <span class="hl">"/responses"</span>
       </table>
     </div>
   </div>
-  <div class="s-foot"><span>Section 06 · Before &amp; After Stream Trace</span><span>2026-10-19</span></div>
+  <div class="s-foot"><span>Section 06 · Before &amp; After Stream Trace</span><span>2026-10-20</span></div>
 </section>
 
-<!-- ==================== SLIDE 08 · 测试验证与生产容器部署 ==================== -->
-<section class="slide" aria-label="测试验证与生产容器部署">
+<!-- ==================== SLIDE 08 · output_index 与 item 的三层坐标关系 ==================== -->
+<section class="slide" aria-label="output_index 与 item 的关系">
   <div class="s-top">
     <span class="doc-no">TD-2622</span>
-    <span class="doc-sec">Section 07 — Verification &amp; Production Rollout</span>
-    <span class="doc-pg">08 / 08</span>
+    <span class="doc-sec">Section 07 — Coordinate System: output_index &amp; item</span>
+    <span class="doc-pg">08 / 11</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
       <div class="sec-no">07</div>
+      <div>
+        <div class="sec-label">Coordinate System — <code>output_index</code> 与 <code>item</code> 的 1:1 槽位绑定关系</div>
+        <h2>位置钥匙 <code>output_index</code> 恒定不变，是收拢轮换 <code>item_id</code> 的唯一锚点</h2>
+      </div>
+    </div>
+    <p class="sec-lede reveal">单次响应产出有序数组 <code>response.output[]</code>：每个元素是一个独立的 <code>item</code>（推理、工具调用或消息），<code>output_index</code> 即该 <code>item</code> 在数组中的固定下标（<code>response.output[output_index] ≡ item</code>）。</p>
+    <div class="split-grid reveal" style="grid-template-columns: 1fr 1fr;">
+      <div>
+        <div class="panel-title">① Responses API 三层嵌套坐标体系</div>
+        <div class="panel">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:24%">坐标层级</th>
+                <th style="width:26%">索引字段</th>
+                <th>对应 JSON 实体与常见类型</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>第 1 层 · 响应</strong></td>
+                <td>顶层 <code>response</code></td>
+                <td>整次回复对象（<code>response.id = "resp_abc"</code>），含 <code>output[]</code> 数组</td>
+              </tr>
+              <tr>
+                <td><strong>第 2 层 · 输出项</strong></td>
+                <td><code>output_index</code> (<code>0,1...</code>)</td>
+                <td><strong><code>response.output[i]</code>（即 <code>item</code>）</strong>：思考、工具调用、消息分别独占不同槽位</td>
+              </tr>
+              <tr>
+                <td><strong>第 3 层 · 项内分片</strong></td>
+                <td><code>content_index</code> / <code>summary_index</code></td>
+                <td><code>item.content[j]</code>（<code>output_text</code>）或 <code>item.summary[j]</code>（<code>summary_text</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-title" style="margin-top: 10px;">② 流式事件引用同一 <code>item</code> 的两种载荷形态</div>
+        <div class="panel">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:34%">事件形态</th>
+                <th style="width:32%">携带字段位置</th>
+                <th>设计目的</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>形态 A · 创建与封口</strong><br><code>output_item.added / done</code></td>
+                <td><code>output_index</code> +<br>完整 <code>item</code> 对象（<code>item.id</code>）</td>
+                <td>槽位开启与闭合时传递完整元数据（<code>type</code>、<code>call_id</code>、<code>encrypted_content</code>）</td>
+              </tr>
+              <tr>
+                <td><strong>形态 B · 中间增量分片</strong><br><code>*.delta / content_part.*</code></td>
+                <td><code>output_index</code> +<br>扁平外键 <code>item_id</code> + <code>delta</code></td>
+                <td>省去重复传输完整 <code>item</code> 对象，用外键 <code>item_id</code> 指向形态 A 注册的槽位项</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="panel-title">③ 双钥匙模型对照：位置钥匙 vs 身份钥匙</div>
+        <div class="code-block"><span class="cm">// response.completed 中的 response.output[] 数组下标即 output_index：</span>
+<span class="hl">"response"</span>: {
+  <span class="hl">"id"</span>: <span class="ok">"resp_abc"</span>,
+  <span class="hl">"output"</span>: [
+    <span class="cm">// 👇 数组下标 0  &lt;===&gt;  流式事件中的 output_index: 0</span>
+    { <span class="hl">"id"</span>: <span class="ok">"EncID_R_1"</span>, <span class="hl">"type"</span>: <span class="hl">"reasoning"</span>, <span class="hl">"summary"</span>: [...] },
+    <span class="cm">// 👇 数组下标 1  &lt;===&gt;  流式事件中的 output_index: 1</span>
+    { <span class="hl">"id"</span>: <span class="ok">"EncID_F_1"</span>, <span class="hl">"type"</span>: <span class="hl">"function_call"</span>, <span class="hl">"call_id"</span>: <span class="hl">"call_99"</span> },
+    <span class="cm">// 👇 数组下标 2  &lt;===&gt;  流式事件中的 output_index: 2</span>
+    { <span class="hl">"id"</span>: <span class="ok">"EncID_M_1"</span>, <span class="hl">"type"</span>: <span class="hl">"message"</span>, <span class="hl">"content"</span>: [...] }
+  ]
+}</div>
+        <div class="guide-strip reveal" style="margin-top: 10px;">
+          <span class="gs-k">Why output_index Works · 为什么能用 output_index 破局</span>
+          <div>标准契约下：<code>output_index = k</code> ⇔ <code>同一个 item</code> ⇔ <code>恒定的 item_id</code>。Copilot 上游每帧重新加密生成右侧的 <code>item_id</code>，但左侧的<strong>位置钥匙 <code>output_index</code> 从未改变</strong>。方案 A 以 <code>output_index</code> 为字典主键锁定首帧 <code>item.id</code>，即可恢复三者一致。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="s-foot"><span>Section 07 · Coordinate System: output_index &amp; item</span><span>2026-10-20</span></div>
+</section>
+
+<!-- ==================== SLIDE 09 · 双项实例推演与多轮会话实测分析 ==================== -->
+<section class="slide" aria-label="双项实例推演与多轮会话分析">
+  <div class="s-top">
+    <span class="doc-no">TD-2622</span>
+    <span class="doc-sec">Section 08 — Multi-Item Example &amp; Multi-Turn Replay Analysis</span>
+    <span class="doc-pg">09 / 11</span>
+  </div>
+  <div class="s-body">
+    <div class="sec-head reveal">
+      <div class="sec-no">08</div>
+      <div>
+        <div class="sec-label">Worked Example &amp; Multi-Turn — “查询东京天气”双项流改写与第 2 轮回传实测</div>
+        <h2>锁定首帧真实加密 Token + 保留 <code>encrypted_content</code>，实测次轮回传 <code>200 OK</code></h2>
+      </div>
+    </div>
+    <div class="panel reveal">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:6%">帧序</th>
+            <th style="width:24%">Turn 1 事件 (<code>gpt-5.3-codex</code>)</th>
+            <th style="width:27%">Copilot 上游原始 JSON（每帧轮换）</th>
+            <th style="width:21%"><code>byOutputIndex</code> 状态机动作</th>
+            <th>代理下发给客户端的稳定 JSON</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="num">①</td>
+            <td><code>output_item.added</code> (<code>idx=0</code>)</td>
+            <td><code>item: {id: "EncID_R_1", type: "reasoning"}</code></td>
+            <td><span class="badge ok">锁定槽位 0</span> <code>[0] = "EncID_R_1"</code></td>
+            <td>原样透传 <code>item.id = "EncID_R_1"</code>（420 字符 Base64）</td>
+          </tr>
+          <tr>
+            <td class="num">②</td>
+            <td><code>reasoning_summary_text.delta</code> (<code>idx=0</code>)</td>
+            <td><code>item_id: "EncID_R_2", delta: "先查天气"</code></td>
+            <td><span class="badge diff">查表改写</span> <code>EncID_R_2 → EncID_R_1</code></td>
+            <td><code>item_id = "EncID_R_1", delta = "先查天气"</code></td>
+          </tr>
+          <tr>
+            <td class="num">③</td>
+            <td><code>output_item.done</code> (<code>idx=0</code>)</td>
+            <td><code>item: {id: "EncID_R_3", encrypted_content: "gAA..."}</code></td>
+            <td><span class="badge diff">改 ID 保密文</span> 仅替换 <code>item.id</code></td>
+            <td><code>item.id = "EncID_R_1"</code>，<strong>完整保留 <code>encrypted_content</code></strong></td>
+          </tr>
+          <tr>
+            <td class="num">④</td>
+            <td><code>output_item.added</code> (<code>idx=1</code>)</td>
+            <td><code>item: {id: "EncID_F_1", type: "function_call", call_id: "call_99"}</code></td>
+            <td><span class="badge ok">锁定槽位 1</span> <code>[1] = "EncID_F_1"</code></td>
+            <td>原样透传 <code>item.id = "EncID_F_1"</code>，保留 <code>call_id: "call_99"</code></td>
+          </tr>
+          <tr>
+            <td class="num">⑤</td>
+            <td><code>function_call_arguments.delta / done</code> (<code>idx=1</code>)</td>
+            <td><code>item_id: "EncID_F_2"</code> / <code>item.id: "EncID_F_3"</code></td>
+            <td><span class="badge diff">查表改写</span> 统一改写为 <code>EncID_F_1</code></td>
+            <td>全程 <code>EncID_F_1</code>，<code>response.completed.output[0..1]</code> 同步对齐</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="scenario-grid reveal">
+      <article class="scenario-card selected">
+        <div class="scenario-k">Turn 2 Scenario A · 完整 Item 历史回传（实测 HTTP 200 OK）</div>
+        <h3>Codex CLI 默认 / OpenAI SDK 拼接 <code>output</code> / OpenCode <code>store: false</code></h3>
+        <ul class="guide-list">
+          <li><strong>回传载荷：</strong>Turn 1 的 <code>reasoning</code>（<code>id: "EncID_R_1"</code> + <code>encrypted_content</code>）、<code>function_call</code>（<code>id: "EncID_F_1"</code>）与 <code>function_call_output</code> 完整放入 <code>input[]</code>。</li>
+          <li><strong>为什么 <code>EncID_R_1</code> 能过校验？</strong>它是 Copilot 网关真实密钥签发的合法加密 Token，且推理记忆保存在未改动的 <code>encrypted_content</code> 中（实测返回 <code>22°C</code>）。</li>
+          <li><strong>伪造短 ID 对照：</strong>若改为 <code>item_0</code>，Turn 2 立即报 <code>400 Expected an ID that begins with 'rs'</code>。</li>
+        </ul>
+      </article>
+      <article class="scenario-card rejected">
+        <div class="scenario-k">Turn 2 Scenario B · 仅传 ID 指针引用（实测 HTTP 400 Bad Request）</div>
+        <h3>OpenCode 默认未设 <code>store: false</code> (<code>item_reference</code>) / SDK <code>previous_response_id</code></h3>
+        <ul class="guide-list">
+          <li><strong>触发条件：</strong>客户端假设服务端落盘了会话，Turn 2 仅发送 <code>{"type": "item_reference", "id": "EncID_R_1"}</code> 或 <code>"previous_response_id": "resp_01"</code>。</li>
+          <li><strong>实测表现：</strong><code>item_reference</code> 报 <code>400 invalid_request_body</code>；<code>previous_response_id</code> 报 <code>400 unsupported_value</code>（未改写 ID 同样报 400）。</li>
+          <li><strong>根本原因：</strong>Copilot <code>/responses</code> 是<strong>纯无状态网关</strong>，不存储历史 Item；客户端需设 <code>store: false</code>。</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+  <div class="s-foot"><span>Section 08 · Multi-Item Example &amp; Multi-Turn Replay Analysis</span><span>2026-10-20</span></div>
+</section>
+
+<!-- ==================== SLIDE 10 · 多客户端风险评估与加固矩阵 ==================== -->
+<section class="slide" aria-label="多客户端风险评估与加固矩阵">
+  <div class="s-top">
+    <span class="doc-no">TD-2622</span>
+    <span class="doc-sec">Section 09 — Downstream Client Risk &amp; Hardening Matrix</span>
+    <span class="doc-pg">10 / 11</span>
+  </div>
+  <div class="s-body">
+    <div class="sec-head reveal">
+      <div class="sec-no">09</div>
+      <div>
+        <div class="sec-label">Risk Assessment — 面向 OpenCode / Codex CLI / OpenAI SDK 的全链路风险审计</div>
+        <h2>方案 A 已闭环原生单轮与无状态多轮，仍需关注 4 项跨路径与协议边界风险</h2>
+      </div>
+    </div>
+    <div class="panel reveal">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:12%">风险等级</th>
+            <th style="width:24%">风险维度与代码位置</th>
+            <th style="width:24%">受影响客户端场景</th>
+            <th>根因剖析与应对 / 加固建议</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge no">HIGH · 高</span></td>
+            <td><strong>1. 有状态指针引用被上游拒收</strong><br><code>POST /v1/responses</code> 入站请求</td>
+            <td>OpenCode（未设 <code>store: false</code>）、使用 <code>previous_response_id</code> 的 SDK</td>
+            <td>Copilot 上游无状态，拒绝 <code>item_reference</code> 与 <code>previous_response_id</code>。<strong>建议：</strong>客户端显式配置 <code>store: false</code>；或代理层缓存最近 N 轮 <code>item.id → item</code> 自动展开引用。</td>
+          </tr>
+          <tr>
+            <td><span class="badge no">HIGH · 高</span></td>
+            <td><strong>2. 智能路由回退路径字段缺失</strong><br><code>proxy/convert.go:1080</code><br>(<code>/responses → /chat/completions</code>)</td>
+            <td>请求 <code>/v1/responses</code> 但模型仅支持 <code>/chat/completions</code> 时的所有严格客户端</td>
+            <td><code>ResponseStreamEvent</code> 结构体未定义 <code>item_id</code> 字段；回退流缺 <code>item.id</code>、<code>item_id</code>、<code>output_item.done</code>，且 <code>completed.output</code> 为 <code>nil</code>。<strong>建议：</strong>在转换器补齐完整生命周期字段。</td>
+          </tr>
+          <tr>
+            <td><span class="badge warn">MED · 中</span></td>
+            <td><strong>3. 归一化器的 3 处结构边界假设</strong><br><code>proxy/stream.go:207, 227, 276</code></td>
+            <td>上游返回稀疏数组、无空格 <code>event:</code> 头或缺失 <code>output_index</code> 的边缘流</td>
+            <td>① <code>response.completed</code> 假设数组下标 <code>i == output_index</code>；② 增量改写强依赖顶层含 <code>output_index</code>；③ 终结事件仅匹配带空格的 <code>event: response.completed</code>。<strong>建议：</strong>放宽前缀匹配并增加 <code>type</code> 兜底。</td>
+          </tr>
+          <tr>
+            <td><span class="badge diff">LOW · 低</span></td>
+            <td><strong>4. 单行 SSE 缓冲上限 1MB</strong><br><code>proxy/stream.go:75</code> (<code>bufio.Scanner</code>)</td>
+            <td>长思维链 <code>encrypted_content</code> 叠加超大工具调用参数的极端单次响应</td>
+            <td><code>response.completed</code> 将整轮全部 <code>output[]</code> 浓缩在单行 <code>data: {...}</code> 中，超过 1MB 时触发 <code>bufio.ErrTooLong</code>。<strong>建议：</strong>后续可扩容缓冲或改用 <code>bufio.Reader</code>。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="guide-strip reveal">
+      <span class="gs-k">Client Compatibility Summary · 下游客户端接入结论</span>
+      <div><strong>Codex CLI：</strong>默认携带完整 <code>input[]</code> 历史 + <code>store: false</code>，配合方案 A 在原生 <code>/responses</code> 模型上<strong>单轮与多轮均 100% 正常</strong>。<strong>OpenCode：</strong>单轮流式已彻底修复；多轮对话建议确认开启 <code>store: false</code> 以避免发送 <code>item_reference</code>。</div>
+    </div>
+  </div>
+  <div class="s-foot"><span>Section 09 · Downstream Client Risk &amp; Hardening Matrix</span><span>2026-10-20</span></div>
+</section>
+
+<!-- ==================== SLIDE 11 · 测试验证与生产容器部署 ==================== -->
+<section class="slide" aria-label="测试验证与生产容器部署">
+  <div class="s-top">
+    <span class="doc-no">TD-2622</span>
+    <span class="doc-sec">Section 10 — Verification &amp; Production Rollout</span>
+    <span class="doc-pg">11 / 11</span>
+  </div>
+  <div class="s-body">
+    <div class="sec-head reveal">
+      <div class="sec-no">10</div>
       <div>
         <div class="sec-label">Verification &amp; Rollout — 单元测试矩阵与 Docker 生产容器部署</div>
         <h2>全仓 12 个包测试通过，本机生产容器已平滑升级</h2>
@@ -1027,7 +1273,7 @@ isResponses := endpoint == <span class="hl">"/responses"</span>
       </div>
     </div>
   </div>
-  <div class="s-foot"><span>Section 07 · Verification &amp; Production Rollout</span><span>2026-10-19</span></div>
+  <div class="s-foot"><span>Section 10 · Verification &amp; Production Rollout</span><span>2026-10-20</span></div>
 </section>
 
 </main>
@@ -1036,7 +1282,7 @@ isResponses := endpoint == <span class="hl">"/responses"</span>
 <!-- 页码指示 + 导航按钮(舞台之外的 UI) -->
 <div class="deck-controls" aria-hidden="true">
   <button id="navPrev" title="上一页 (←)">‹</button>
-  <span id="pageIndicator">01 / 08</span>
+  <span id="pageIndicator">01 / 11</span>
   <button id="navNext" title="下一页 (→)">›</button>
 </div>
 
