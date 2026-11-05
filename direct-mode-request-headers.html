@@ -157,13 +157,14 @@
             <tbody>
               <tr><td><code>Authorization</code></td><td><code>Bearer &lt;GitHub OAuth Token&gt;</code></td><td>所选账号的 GitHub Token，不是客户端 API Key。</td></tr>
               <tr><td><code>Content-Type</code></td><td><code>application/json</code></td><td>默认值；OpenAI / Gemini 入口允许客户端非空同名头覆盖。</td></tr>
-              <tr><td><code>User-Agent</code></td><td><code>opencode/0.4.2</code></td><td>代理写死的画像版本，不读取客户端真实版本。</td></tr>
+              <tr><td><code>User-Agent</code></td><td><code>opencode/0.4.2</code></td><td>代理写死的画像版本，不读取客户端真实版本；需定期核对并更新，见下方维护说明。</td></tr>
               <tr><td><code>Openai-Intent</code></td><td><code>conversation-edits</code></td><td>固定值，即使模型是 Anthropic 或 Gemini 也一样。</td></tr>
               <tr><td><code>X-Github-Api-Version</code></td><td><code>2026-06-01</code></td><td>固定值。</td></tr>
               <tr><td><code>X-Initiator</code></td><td><code>user</code></td><td>固定值，不随工具调用、agent 续轮等消息内容动态变化。</td></tr>
             </tbody>
           </table>
         </div>
+        <div class="note"><strong>OpenCode 版本需定期更新：</strong><code>opencode/0.4.2</code> 是当前源码声明的画像值，不代表 OpenCode 最新版本，也不会随客户端升级自动变化。维护时需定期核对 OpenCode 的正式发布版本及 Copilot 请求头实现，确认兼容性后更新 <code>internal/copilot/headers.go</code> 中的 <code>OpencodeVersion</code>（<code>OpencodeUserAgent</code> 由其拼接），同步修改本文与其他相关文档的版本示例，并重新构建、部署代理后生效。仅修改文档或升级客户端不会改变代理的出站版本号；不要只为追新而声明未经核对的版本。</div>
         <p class="meta">构造顺序：固定画像 → 流式默认 <code>Accept</code> → 各协议 <code>ExtraHeaders</code> → 三个会话头白名单。后设置的同名头优先。</p>
       </section>
 
