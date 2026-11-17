@@ -3,9 +3,11 @@ package gemini
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +31,65 @@ func (s *stubTokenProvider) GetBaseURL() string {
 
 func (s *stubTokenProvider) HeaderProfile() copilot.Profile {
 	return copilot.ProfileEditor
+}
+
+func TestHandler_SessionHeaders(t *testing.T) {
+	for _, target := range []string{"/chat/completions", "/responses"} {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", target, stream), func(t *testing.T) {
+				sessionHeaders := http.Header{
+					"X-Interaction-Id":   {"interaction-1", "interaction-2"},
+					"X-Session-Affinity": {"affinity-original"},
+					"X-Session-Id":       {"session-original"},
+				}
+				calls := 0
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/models" {
+						fmt.Fprintf(w, `{"data":[{"id":"test-model","supported_endpoints":[%q]}]}`, target)
+						return
+					}
+					calls++
+					if r.URL.Path != target {
+						t.Errorf("path = %s, want %s", r.URL.Path, target)
+					}
+					for name, values := range sessionHeaders {
+						if !slices.Equal(r.Header.Values(name), values) {
+							t.Errorf("%s = %q, want %q", name, r.Header.Values(name), values)
+						}
+					}
+					if r.Header.Get("Cache-Control") != "no-cache" {
+						t.Error("existing Cache-Control forwarding changed")
+					}
+					if r.Header.Get("Authorization") != "Bearer test-token" || r.Header.Get("X-Unrelated") != "" {
+						t.Error("authorization or unrelated header policy changed")
+					}
+					if stream {
+						fmt.Fprint(w, "data: [DONE]\n\n")
+					} else {
+						fmt.Fprint(w, `{"id":"test","model":"test-model","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"output":[]}`)
+					}
+				}))
+				defer server.Close()
+				client := upstream.NewClient(&stubTokenProvider{baseURL: server.URL}, nil)
+				h := &Handler{upstream: client, models: models.NewCache(client, time.Minute)}
+				method := "generateContent"
+				if stream {
+					method = "streamGenerateContent"
+				}
+				req := httptest.NewRequest(http.MethodPost, "/v1beta/models/test-model:"+method,
+					strings.NewReader(`{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}`))
+				req.Header = sessionHeaders.Clone()
+				req.Header.Set("Cache-Control", "no-cache")
+				req.Header.Set("Authorization", "Bearer downstream-key")
+				req.Header.Set("X-Unrelated", "do-not-forward")
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != http.StatusOK || calls != 1 {
+					t.Fatalf("status = %d, upstream calls = %d, body = %s", rec.Code, calls, rec.Body.String())
+				}
+			})
+		}
+	}
 }
 
 func TestHandler_ModelsListsGeminiMethods(t *testing.T) {

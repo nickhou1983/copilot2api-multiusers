@@ -6,6 +6,8 @@
 
 A lightweight Go proxy that exposes GitHub Copilot as OpenAI-compatible, Anthropic-compatible, Gemini-compatible, and AmpCode-compatible API endpoints.
 
+**HTML documentation:** [Browse the documentation site](https://nickhou1983.github.io/copilot2api-multiusers/) for the access guide, capability reports, streaming implementation notes, and issue retrospective. For local access, open [`docs/index.html`](docs/index.html) in a browser.
+
 ## Features
 
 - **OpenAI API Compatible**: `/v1/chat/completions`, `/v1/models`, `/v1/embeddings`, `/v1/responses`

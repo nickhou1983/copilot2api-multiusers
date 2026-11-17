@@ -143,6 +143,13 @@ Gemini 客户端。缺失 key 返回 `401 Missing API key`;未知 key 返回
 | `editor`(默认) | exchange | `User-Agent: GitHubCopilotChat/0.39.0`、`Editor-Version`、`Editor-Plugin-Version`、`Copilot-Integration-Id: vscode-chat`、`Openai-Intent: conversation-agent`、`X-Github-Api-Version: 2026-06-01`、生成 `X-Request-Id` |
 | `opencode` | direct | `User-Agent: opencode/<version>`、`Openai-Intent: conversation-edits`、`X-Github-Api-Version: 2026-06-01`、`X-Initiator: user`;**不含** VS Code 标识头,**不含** `X-Request-Id` |
 
+两种模式下，OpenAI、Anthropic（含 Token 计数）和 Gemini 推理请求均透传客户端的
+`X-Interaction-Id`、`x-session-affinity`、`X-Session-Id` 头值（包括重复值），
+覆盖流式、非流式和协议转换路径；客户端未提供时不自动生成。头名称不区分大小写，
+Go HTTP 栈可能规范化其大小写，但不会改写头值。这三个头不参与账号选择：
+API Key 路由、上游认证头、profile 头及现有各协议的请求头策略均保持不变。
+带缓存的模型发现及 `/usage` 请求不受影响。
+
 ## 流程四 —— Token 刷新(仅 exchange)
 
 - `CopilotToken.IsTokenUsable` 在距过期超过 5 分钟时视为可用。

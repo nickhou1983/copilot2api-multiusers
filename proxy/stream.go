@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,12 +32,13 @@ func (h *Handler) HandleStreamingRequest(w http.ResponseWriter, r *http.Request,
 	}
 
 	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       r.Method,
-		Endpoint:     endpoint,
-		Body:         body,
-		QueryString:  r.URL.RawQuery,
-		Stream:       true,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         r.Method,
+		Endpoint:       endpoint,
+		Body:           body,
+		QueryString:    r.URL.RawQuery,
+		Stream:         true,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
@@ -74,9 +76,29 @@ func (h *Handler) streamResponse(w http.ResponseWriter, body io.ReadCloser, endp
 
 	flusher, canFlush := w.(http.Flusher)
 	isResponses := endpoint == "/responses"
+	var stabilizer *responsesItemIDStabilizer
+	if isResponses {
+		stabilizer = newResponsesItemIDStabilizer()
+	}
+
+	var currentEventType string
+	var inTerminationEvent bool
 
 	for scanner.Scan() {
 		line := scanner.Text()
+
+		if isResponses {
+			if isResponsesTerminationEvent(line) {
+				slog.Debug("stream termination event", "endpoint", endpoint, "event", strings.TrimSpace(line))
+				inTerminationEvent = true
+			}
+			if trimmed := strings.TrimSpace(line); strings.HasPrefix(trimmed, "event:") {
+				currentEventType = strings.TrimSpace(strings.TrimPrefix(trimmed, "event:"))
+			}
+			if stabilizer != nil {
+				line = stabilizer.normalizeLine(line, currentEventType)
+			}
+		}
 
 		// Write the line
 		if _, err := io.WriteString(w, line); err != nil {
@@ -87,8 +109,14 @@ func (h *Handler) streamResponse(w http.ResponseWriter, body io.ReadCloser, endp
 		}
 
 		// SSE events are delimited by blank lines; flush at event boundaries
-		if canFlush && line == "" {
-			flusher.Flush()
+		if line == "" {
+			currentEventType = ""
+			if canFlush {
+				flusher.Flush()
+			}
+			if isResponses && inTerminationEvent {
+				break
+			}
 		}
 
 		// Chat Completions: terminate on data: [DONE]
@@ -101,28 +129,10 @@ func (h *Handler) streamResponse(w http.ResponseWriter, body io.ReadCloser, endp
 			}
 			break
 		}
+	}
 
-		// Responses API termination events
-		if isResponses && isResponsesTerminationEvent(line) {
-			slog.Debug("stream termination event", "endpoint", endpoint, "event", strings.TrimSpace(line))
-			// Write remaining data lines for this event, then stop
-			for scanner.Scan() {
-				remaining := scanner.Text()
-				if _, err := io.WriteString(w, remaining); err != nil {
-					return err
-				}
-				if _, err := io.WriteString(w, "\n"); err != nil {
-					return err
-				}
-				if remaining == "" {
-					break
-				}
-			}
-			if canFlush {
-				flusher.Flush()
-			}
-			break
-		}
+	if canFlush {
+		flusher.Flush()
 	}
 
 	if err := scanner.Err(); err != nil {
@@ -130,6 +140,135 @@ func (h *Handler) streamResponse(w http.ResponseWriter, body io.ReadCloser, endp
 	}
 
 	return nil
+}
+
+// responsesItemIDStabilizer pins each output item's ID to the first upstream-issued
+// ID seen for its output_index across a /responses SSE stream. GitHub Copilot
+// rotates encrypted Base64 item IDs across output_item.added, delta, and
+// output_item.done events, which breaks strict Responses API clients (such as
+// @ai-sdk/openai / OpenCode and Codex) that correlate stream parts by item_id.
+type responsesItemIDStabilizer struct {
+	byOutputIndex map[int]string
+}
+
+func newResponsesItemIDStabilizer() *responsesItemIDStabilizer {
+	return &responsesItemIDStabilizer{
+		byOutputIndex: make(map[int]string),
+	}
+}
+
+func (s *responsesItemIDStabilizer) stabilizeID(outputIndex int, id *string) bool {
+	if *id == "" {
+		return false
+	}
+	if stable, ok := s.byOutputIndex[outputIndex]; ok {
+		if *id == stable {
+			return false
+		}
+		*id = stable
+		return true
+	}
+	s.byOutputIndex[outputIndex] = *id
+	return false
+}
+
+func (s *responsesItemIDStabilizer) normalizeLine(line string, eventHeaderType string) string {
+	payload, ok := strings.CutPrefix(line, "data:")
+	if !ok {
+		return line
+	}
+	prefix := "data:"
+	if strings.HasPrefix(payload, " ") {
+		prefix = "data: "
+		payload = payload[1:]
+	}
+	trimmed := strings.TrimSpace(payload)
+	if trimmed == "" || trimmed == "[DONE]" {
+		return line
+	}
+
+	var ev map[string]any
+	dec := json.NewDecoder(strings.NewReader(trimmed))
+	dec.UseNumber()
+	if err := dec.Decode(&ev); err != nil {
+		return line
+	}
+
+	evType, _ := ev["type"].(string)
+	if evType == "" {
+		evType = eventHeaderType
+	}
+	if evType == "response.created" {
+		clear(s.byOutputIndex)
+	}
+
+	changed := false
+	if idx, hasIdx := asNonNegInt(ev["output_index"]); hasIdx {
+		if itemMap, ok := ev["item"].(map[string]any); ok {
+			if id, ok := itemMap["id"].(string); ok && id != "" {
+				if s.stabilizeID(idx, &id) {
+					itemMap["id"] = id
+					changed = true
+				}
+			}
+		}
+		if itemID, ok := ev["item_id"].(string); ok && itemID != "" {
+			if s.stabilizeID(idx, &itemID) {
+				ev["item_id"] = itemID
+				changed = true
+			}
+		}
+	}
+
+	if respMap, ok := ev["response"].(map[string]any); ok {
+		if outputSlice, ok := respMap["output"].([]any); ok {
+			for i, rawItem := range outputSlice {
+				if itemMap, ok := rawItem.(map[string]any); ok {
+					if id, ok := itemMap["id"].(string); ok && id != "" {
+						if s.stabilizeID(i, &id) {
+							itemMap["id"] = id
+							changed = true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if !changed {
+		return line
+	}
+
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(ev); err != nil {
+		return line
+	}
+	return prefix + string(bytes.TrimRight(buf.Bytes(), "\n"))
+}
+
+func asNonNegInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case json.Number:
+		i, err := n.Int64()
+		if err != nil || i < 0 {
+			return 0, false
+		}
+		return int(i), true
+	case float64:
+		if n < 0 {
+			return 0, false
+		}
+		return int(n), true
+	case int:
+		if n < 0 {
+			return 0, false
+		}
+		return n, true
+	default:
+		return 0, false
+	}
 }
 
 // isResponsesTerminationEvent checks if an SSE event line indicates

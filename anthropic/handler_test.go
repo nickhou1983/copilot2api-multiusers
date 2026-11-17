@@ -2,11 +2,98 @@ package anthropic
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/whtsky/copilot2api/internal/copilot"
+	"github.com/whtsky/copilot2api/internal/models"
+	"github.com/whtsky/copilot2api/internal/upstream"
 )
+
+type stubTokenProvider struct {
+	baseURL string
+}
+
+func (s stubTokenProvider) GetToken(context.Context) (string, error) { return "test-token", nil }
+func (s stubTokenProvider) GetBaseURL() string                       { return s.baseURL }
+func (s stubTokenProvider) HeaderProfile() copilot.Profile           { return copilot.ProfileEditor }
+
+func TestHandler_SessionHeaders(t *testing.T) {
+	for _, target := range []string{"/v1/messages", "/chat/completions", "/responses", "/v1/messages/count_tokens"} {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", target, stream), func(t *testing.T) {
+				sessionHeaders := http.Header{
+					"X-Interaction-Id":   {"interaction-1", "interaction-2"},
+					"X-Session-Affinity": {"affinity-original"},
+					"X-Session-Id":       {"session-original"},
+				}
+				calls := 0
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/models" {
+						fmt.Fprintf(w, `{"data":[{"id":"test-model","supported_endpoints":[%q]}]}`, target)
+						return
+					}
+					calls++
+					if r.URL.Path != target {
+						t.Errorf("path = %s, want %s", r.URL.Path, target)
+					}
+					for name, values := range sessionHeaders {
+						if !slices.Equal(r.Header.Values(name), values) {
+							t.Errorf("%s = %q, want %q", name, r.Header.Values(name), values)
+						}
+					}
+					if target == "/v1/messages" || target == "/v1/messages/count_tokens" {
+						if r.Header.Get("anthropic-version") != anthropicVersion ||
+							r.Header.Get("anthropic-beta") != interleavedThinkingBeta+",computer-use-2025-11-24" {
+							t.Error("native Anthropic header policy changed")
+						}
+					} else if r.Header.Get("anthropic-beta") != "" {
+						t.Error("client beta header leaked to converted request")
+					}
+					if r.Header.Get("Authorization") != "Bearer test-token" ||
+						r.Header.Get("Cache-Control") != "" || r.Header.Get("X-Unrelated") != "" {
+						t.Error("existing non-session header policy changed")
+					}
+					switch {
+					case target == "/v1/messages/count_tokens":
+						fmt.Fprint(w, `{"input_tokens":1}`)
+					case stream:
+						fmt.Fprint(w, "data: [DONE]\n\n")
+					default:
+						fmt.Fprint(w, `{"id":"test","model":"test-model","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"output":[]}`)
+					}
+				}))
+				defer server.Close()
+				client := upstream.NewClient(stubTokenProvider{server.URL}, nil)
+				h := &Handler{upstream: client, models: models.NewCache(client, time.Minute)}
+				body := fmt.Sprintf(`{"model":"test-model","max_tokens":16,"messages":[{"role":"user","content":"hi"}],"stream":%t}`, stream)
+				path := "/v1/messages"
+				if target == "/v1/messages/count_tokens" {
+					path = target
+				}
+				req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+				req.Header = sessionHeaders.Clone()
+				req.Header.Set("anthropic-beta", "computer-use-2025-11-24,files-api-2025-04-14")
+				req.Header.Set("Authorization", "Bearer downstream-key")
+				req.Header.Set("Cache-Control", "no-cache")
+				req.Header.Set("X-Unrelated", "do-not-forward")
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != http.StatusOK || calls != 1 {
+					t.Fatalf("status = %d, upstream calls = %d, body = %s", rec.Code, calls, rec.Body.String())
+				}
+			})
+		}
+	}
+}
 
 func TestReadSSEEventMultiLineData(t *testing.T) {
 	input := strings.Join([]string{

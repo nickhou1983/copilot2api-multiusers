@@ -226,7 +226,7 @@ func (h *Handler) validateRequest(req AnthropicMessagesRequest) error {
 func (h *Handler) handleNativeMessagesPassthrough(w http.ResponseWriter, r *http.Request, body []byte, stream bool, hasContextManagement bool, clientBetaHeaderValues []string) {
 	extraHeaders := upstreamNativeHeaders(hasContextManagement, clientBetaHeaderValues)
 	if stream {
-		resp, _, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/v1/messages", Body: body, Stream: true, QueryString: r.URL.RawQuery, ExtraHeaders: extraHeaders})
+		resp, _, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/v1/messages", Body: body, Stream: true, QueryString: r.URL.RawQuery, ExtraHeaders: extraHeaders, SessionHeaders: r.Header})
 		if err != nil {
 			var upstreamErr *upstream.UpstreamError
 			if errors.As(err, &upstreamErr) {
@@ -257,7 +257,7 @@ func (h *Handler) handleNativeMessagesPassthrough(w http.ResponseWriter, r *http
 		return
 	}
 
-	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/v1/messages", Body: body, QueryString: r.URL.RawQuery, ExtraHeaders: extraHeaders})
+	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/v1/messages", Body: body, QueryString: r.URL.RawQuery, ExtraHeaders: extraHeaders, SessionHeaders: r.Header})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
 		if errors.As(err, &upstreamErr) {
@@ -422,7 +422,7 @@ func (h *Handler) handleViaChatCompletions(w http.ResponseWriter, r *http.Reques
 
 func (h *Handler) handleNonStreamingRequest(w http.ResponseWriter, r *http.Request, openAIReq OpenAIChatCompletionsRequest) {
 	openAIReq.Stream = false
-	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/chat/completions", Body: openAIReq})
+	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/chat/completions", Body: openAIReq, SessionHeaders: r.Header})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
 		if errors.As(err, &upstreamErr) {
@@ -456,7 +456,7 @@ func (h *Handler) handleNonStreamingRequest(w http.ResponseWriter, r *http.Reque
 
 func (h *Handler) handleStreamingRequest(w http.ResponseWriter, r *http.Request, openAIReq OpenAIChatCompletionsRequest) {
 	openAIReq.Stream = true
-	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/chat/completions", Body: openAIReq, Stream: true})
+	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/chat/completions", Body: openAIReq, Stream: true, SessionHeaders: r.Header})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
 		if errors.As(err, &upstreamErr) {
@@ -512,7 +512,7 @@ func (h *Handler) handleViaResponsesAPI(w http.ResponseWriter, r *http.Request, 
 
 func (h *Handler) handleResponsesNonStreaming(w http.ResponseWriter, r *http.Request, responsesReq ResponsesRequest) {
 	responsesReq.Stream = false
-	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/responses", Body: responsesReq})
+	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/responses", Body: responsesReq, SessionHeaders: r.Header})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
 		if errors.As(err, &upstreamErr) {
@@ -543,7 +543,7 @@ func (h *Handler) handleResponsesNonStreaming(w http.ResponseWriter, r *http.Req
 
 func (h *Handler) handleResponsesStreaming(w http.ResponseWriter, r *http.Request, responsesReq ResponsesRequest) {
 	responsesReq.Stream = true
-	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/responses", Body: responsesReq, Stream: true})
+	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{Endpoint: "/responses", Body: responsesReq, Stream: true, SessionHeaders: r.Header})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
 		if errors.As(err, &upstreamErr) {
@@ -1009,10 +1009,11 @@ func (h *Handler) handleCountTokens(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{
-		Endpoint:     "/v1/messages/count_tokens",
-		Body:         body,
-		QueryString:  r.URL.RawQuery,
-		ExtraHeaders: upstreamNativeHeaders(inspectTopLevelFields(reqBody).HasContextManagement, r.Header.Values("anthropic-beta")),
+		Endpoint:       "/v1/messages/count_tokens",
+		Body:           body,
+		QueryString:    r.URL.RawQuery,
+		ExtraHeaders:   upstreamNativeHeaders(inspectTopLevelFields(reqBody).HasContextManagement, r.Header.Values("anthropic-beta")),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError

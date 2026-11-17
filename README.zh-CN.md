@@ -6,6 +6,8 @@
 
 一个轻量级的 Go 代理，将 GitHub Copilot 暴露为兼容 OpenAI、Anthropic、Gemini 以及 AmpCode 的 API 端点。
 
+**HTML 文档导航：** [在线访问文档站点](https://nickhou1983.github.io/copilot2api-multiusers/)，统一查阅接入指南、模型能力报告、流式实现说明与问题复盘；本地使用时，在浏览器中打开 [`docs/index.html`](docs/index.html) 即可。
+
 ## 功能特性
 
 - **兼容 OpenAI API**：`/v1/chat/completions`、`/v1/models`、`/v1/embeddings`、`/v1/responses`

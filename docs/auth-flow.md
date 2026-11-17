@@ -150,6 +150,15 @@ Source: `internal/copilot/headers.go` (`AddHeadersProfile`).
 | `editor` (default) | exchange | `User-Agent: GitHubCopilotChat/0.39.0`, `Editor-Version`, `Editor-Plugin-Version`, `Copilot-Integration-Id: vscode-chat`, `Openai-Intent: conversation-agent`, `X-Github-Api-Version: 2026-06-01`, generated `X-Request-Id` |
 | `opencode` | direct | `User-Agent: opencode/<version>`, `Openai-Intent: conversation-edits`, `X-Github-Api-Version: 2026-06-01`, `X-Initiator: user`; **no** VS Code identity headers and **no** `X-Request-Id` |
 
+In both modes, OpenAI, Anthropic (including token counting), and Gemini inference
+requests also forward client `X-Interaction-Id`, `x-session-affinity`, and
+`X-Session-Id` values, including repeated values, through streaming and
+protocol-conversion paths. Absent headers are not generated. Header names are
+case-insensitive and may be normalized by Go's HTTP stack; values are not
+rewritten. These headers do not select an account: API-key routing, upstream
+authorization, profile headers, and existing per-protocol header policies remain
+unchanged. Cached model discovery and `/usage` requests are not affected.
+
 ## Flow 4 — Token refresh (exchange only)
 
 - `CopilotToken.IsTokenUsable` treats a token as usable when it has more than

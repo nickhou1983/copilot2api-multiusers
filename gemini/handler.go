@@ -139,11 +139,12 @@ func (h *Handler) doNonStreamingGenerateContent(r *http.Request, openAIReq types
 	if targetEndpoint == "/responses" {
 		responsesReq := proxy.ConvertChatToResponsesRequest(openAIReq)
 		_, data, err := h.upstream.Do(r.Context(), upstream.Request{
-			Method:       http.MethodPost,
-			Endpoint:     "/responses",
-			Body:         responsesReq,
-			QueryString:  r.URL.RawQuery,
-			ExtraHeaders: collectForwardHeaders(r),
+			Method:         http.MethodPost,
+			Endpoint:       "/responses",
+			Body:           responsesReq,
+			QueryString:    r.URL.RawQuery,
+			ExtraHeaders:   collectForwardHeaders(r),
+			SessionHeaders: r.Header,
 		})
 		if err != nil {
 			return nil, err
@@ -158,11 +159,12 @@ func (h *Handler) doNonStreamingGenerateContent(r *http.Request, openAIReq types
 	}
 
 	_, data, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       http.MethodPost,
-		Endpoint:     "/chat/completions",
-		Body:         openAIReq,
-		QueryString:  r.URL.RawQuery,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         http.MethodPost,
+		Endpoint:       "/chat/completions",
+		Body:           openAIReq,
+		QueryString:    r.URL.RawQuery,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		return nil, err
@@ -178,12 +180,13 @@ func (h *Handler) doNonStreamingGenerateContent(r *http.Request, openAIReq types
 
 func (h *Handler) handleStreamingGenerateContent(w http.ResponseWriter, r *http.Request, openAIReq types.OpenAIChatCompletionsRequest, targetEndpoint string) {
 	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       http.MethodPost,
-		Endpoint:     targetEndpoint,
-		Body:         openAIReq,
-		QueryString:  r.URL.RawQuery,
-		Stream:       true,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         http.MethodPost,
+		Endpoint:       targetEndpoint,
+		Body:           openAIReq,
+		QueryString:    r.URL.RawQuery,
+		Stream:         true,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError

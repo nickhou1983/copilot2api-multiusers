@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http/httptest"
@@ -241,3 +242,187 @@ func TestStreamChatChunksAsResponsesEvents_NoTerminalEvent(t *testing.T) {
 		t.Errorf("error should mention [DONE], got: %s", err.Error())
 	}
 }
+
+func parseSSEDataEvents(t *testing.T, rawSSE string) []map[string]any {
+	t.Helper()
+	var events []map[string]any
+	for _, line := range strings.Split(rawSSE, "\n") {
+		payload, ok := strings.CutPrefix(line, "data:")
+		if !ok {
+			continue
+		}
+		trimmed := strings.TrimSpace(payload)
+		if trimmed == "" || trimmed == "[DONE]" {
+			continue
+		}
+		var ev map[string]any
+		dec := json.NewDecoder(strings.NewReader(trimmed))
+		dec.UseNumber()
+		if err := dec.Decode(&ev); err != nil {
+			t.Fatalf("failed to decode SSE data line %q: %v", line, err)
+		}
+		events = append(events, ev)
+	}
+	return events
+}
+
+func TestStreamResponse_Responses_StabilizesRotatingMessageItemIDs(t *testing.T) {
+	sse := strings.Join([]string{
+		"event: response.created",
+		`data: {"type":"response.created","response":{"id":"resp_1"}}`,
+		"",
+		"event: response.output_item.added",
+		`data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"copilot_added_b64","role":"assistant","phase":"commentary","status":"in_progress","content":[]}}`,
+		"",
+		"event: response.content_part.added",
+		`data: {"type":"response.content_part.added","output_index":0,"content_index":0,"item_id":"copilot_part_b64","part":{"type":"output_text","text":""}}`,
+		"",
+		"event: response.output_text.delta",
+		`data: {"type":"response.output_text.delta","output_index":0,"content_index":0,"item_id":"in5L2AUdsf_rotated_delta_b64","delta":"Hello <world> & friends"}`,
+		"",
+		"event: response.output_text.done",
+		`data: {"type":"response.output_text.done","output_index":0,"content_index":0,"item_id":"copilot_text_done_b64","text":"Hello <world> & friends"}`,
+		"",
+		"event: response.content_part.done",
+		`data: {"type":"response.content_part.done","output_index":0,"content_index":0,"item_id":"copilot_part_done_b64","part":{"type":"output_text","text":"Hello <world> & friends"}}`,
+		"",
+		"event: response.output_item.done",
+		`data: {"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"copilot_done_b64","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"Hello <world> & friends"}]}}`,
+		"",
+		"event: response.completed",
+		`data: {"type":"response.completed","response":{"id":"resp_1","status":"completed","model":"gpt-6.1-sol","output":[{"type":"message","id":"copilot_snapshot_b64","role":"assistant","phase":"commentary","status":"completed","content":[{"type":"output_text","text":"Hello <world> & friends"}]}],"usage":{"input_tokens":10,"output_tokens":5}}}`,
+		"",
+	}, "\n")
+
+	got := streamResponseHelper(t, sse, "/responses")
+	if strings.Contains(got, `\u003c`) || strings.Contains(got, `\u0026`) {
+		t.Fatalf("rewritten JSON should not HTML-escape characters: %s", got)
+	}
+
+	events := parseSSEDataEvents(t, got)
+	if len(events) != 8 {
+		t.Fatalf("expected 8 events, got %d", len(events))
+	}
+
+	addedItem := events[1]["item"].(map[string]any)
+	if addedItem["id"] != "copilot_added_b64" {
+		t.Errorf("added item.id = %v, want copilot_added_b64", addedItem["id"])
+	}
+	for _, idx := range []int{2, 3, 4, 5} {
+		if events[idx]["item_id"] != "copilot_added_b64" {
+			t.Errorf("events[%d].item_id = %v, want copilot_added_b64", idx, events[idx]["item_id"])
+		}
+	}
+	doneItem := events[6]["item"].(map[string]any)
+	if doneItem["id"] != "copilot_added_b64" {
+		t.Errorf("done item.id = %v, want copilot_added_b64", doneItem["id"])
+	}
+	if doneItem["phase"] != "commentary" {
+		t.Errorf("done item.phase = %v, want commentary", doneItem["phase"])
+	}
+	completedResp := events[7]["response"].(map[string]any)
+	completedOutput := completedResp["output"].([]any)
+	completedItem := completedOutput[0].(map[string]any)
+	if completedItem["id"] != "copilot_added_b64" {
+		t.Errorf("completed output[0].id = %v, want copilot_added_b64", completedItem["id"])
+	}
+}
+
+func TestStreamResponse_Responses_InterleavedOutputIndicesPreserveSeparateIDsAndCallID(t *testing.T) {
+	sse := strings.Join([]string{
+		"event: response.output_item.added",
+		`data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_start","role":"assistant","content":[]}}`,
+		"",
+		"event: response.output_item.added",
+		`data: {"type":"response.output_item.added","output_index":1,"item":{"type":"reasoning","id":"rs_start","summary":[]}}`,
+		"",
+		"event: response.output_item.added",
+		`data: {"type":"response.output_item.added","output_index":2,"item":{"type":"function_call","id":"fc_start","call_id":"call_1","name":"read_file","arguments":""}}`,
+		"",
+		"event: response.output_text.delta",
+		`data: {"type":"response.output_text.delta","output_index":0,"item_id":"msg_delta","content_index":0,"delta":"Checking."}`,
+		"",
+		"event: response.reasoning_summary_text.delta",
+		`data: {"type":"response.reasoning_summary_text.delta","output_index":1,"item_id":"rs_delta","summary_index":0,"delta":"Need a file."}`,
+		"",
+		"event: response.function_call_arguments.delta",
+		`data: {"type":"response.function_call_arguments.delta","output_index":2,"item_id":"fc_delta","delta":"{}"}`,
+		"",
+		"event: response.output_item.done",
+		`data: {"type":"response.output_item.done","output_index":2,"item":{"type":"function_call","id":"fc_done","call_id":"call_1","name":"read_file","arguments":"{}"}}`,
+		"",
+		"event: response.output_item.done",
+		`data: {"type":"response.output_item.done","output_index":1,"item":{"type":"reasoning","id":"rs_done","summary":[{"type":"summary_text","text":"Need a file."}],"encrypted_content":"upstream-signed-reasoning"}}`,
+		"",
+		"event: response.output_item.done",
+		`data: {"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"msg_done","role":"assistant","content":[{"type":"output_text","text":"Checking."}]}}`,
+		"",
+		"event: response.completed",
+		`data: {"type":"response.completed","response":{"id":"resp_1","output":[{"type":"message","id":"msg_snap"},{"type":"reasoning","id":"rs_snap","encrypted_content":"upstream-signed-reasoning"},{"type":"function_call","id":"fc_snap","call_id":"call_1","arguments":"{}"}]}}`,
+		"",
+	}, "\n")
+
+	got := streamResponseHelper(t, sse, "/responses")
+	events := parseSSEDataEvents(t, got)
+	if len(events) != 10 {
+		t.Fatalf("expected 10 events, got %d", len(events))
+	}
+
+	if events[3]["item_id"] != "msg_start" {
+		t.Errorf("events[3].item_id = %v, want msg_start", events[3]["item_id"])
+	}
+	if events[4]["item_id"] != "rs_start" {
+		t.Errorf("events[4].item_id = %v, want rs_start", events[4]["item_id"])
+	}
+	if events[5]["item_id"] != "fc_start" {
+		t.Errorf("events[5].item_id = %v, want fc_start", events[5]["item_id"])
+	}
+
+	fcDone := events[6]["item"].(map[string]any)
+	if fcDone["id"] != "fc_start" || fcDone["call_id"] != "call_1" {
+		t.Errorf("fcDone = %+v, want id=fc_start and call_id=call_1", fcDone)
+	}
+	rsDone := events[7]["item"].(map[string]any)
+	if rsDone["id"] != "rs_start" || rsDone["encrypted_content"] != "upstream-signed-reasoning" {
+		t.Errorf("rsDone = %+v, want id=rs_start and encrypted_content preserved", rsDone)
+	}
+	msgDone := events[8]["item"].(map[string]any)
+	if msgDone["id"] != "msg_start" {
+		t.Errorf("msgDone.id = %v, want msg_start", msgDone["id"])
+	}
+
+	out := events[9]["response"].(map[string]any)["output"].([]any)
+	if out[0].(map[string]any)["id"] != "msg_start" {
+		t.Errorf("output[0].id = %v, want msg_start", out[0].(map[string]any)["id"])
+	}
+	if out[1].(map[string]any)["id"] != "rs_start" {
+		t.Errorf("output[1].id = %v, want rs_start", out[1].(map[string]any)["id"])
+	}
+	if out[2].(map[string]any)["id"] != "fc_start" || out[2].(map[string]any)["call_id"] != "call_1" {
+		t.Errorf("output[2] = %+v, want id=fc_start and call_id=call_1", out[2])
+	}
+}
+
+func TestStreamResponse_Responses_UnchangedIDsPreservedVerbatim(t *testing.T) {
+	sse := strings.Join([]string{
+		": keepalive",
+		"",
+		"id: upstream-event-1",
+		"retry: 1000",
+		"event: response.output_item.added",
+		`data: { "type": "response.output_item.added", "output_index": 0, "item": { "type": "message", "id": "stable_id" } }`,
+		"",
+		"event: response.output_text.delta",
+		`data: { "type": "response.output_text.delta", "output_index": 0, "item_id": "stable_id", "delta": "hi" }`,
+		"",
+		"event: response.completed",
+		`data: { "type": "response.completed", "response": { "output": [ { "type": "message", "id": "stable_id" } ] } }`,
+		"",
+	}, "\n")
+
+	got := streamResponseHelper(t, sse, "/responses")
+	if got != sse {
+		t.Fatalf("expected unchanged SSE to be preserved byte-for-byte.\nGot:\n%q\nWant:\n%q", got, sse)
+	}
+}
+

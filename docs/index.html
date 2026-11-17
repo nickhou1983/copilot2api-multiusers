@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Copilot2API 文档导航：访问指南、Direct 模式请求头、GPT-6 实测、流式 item_id 稳定化与问题复盘。">
+  <title>Copilot2API · 文档导航</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #edf3fa;
+      --surface: #ffffff;
+      --ink: #172f49;
+      --muted: #52667b;
+      --accent: #2454b8;
+      --line: #cbd9e8;
+      --display: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --body: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font-family: var(--body);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 80px));
+      margin: 0 auto;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 28px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      font-family: var(--display);
+      font-size: 19px;
+      font-weight: 750;
+      letter-spacing: -.6px;
+    }
+
+    .masthead-label, .eyebrow, .category, .footer {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      align-items: start;
+      gap: 64px;
+      padding: 64px 0 48px;
+    }
+
+    .eyebrow {
+      margin: 0 0 18px;
+      color: var(--accent);
+      font-family: var(--mono);
+      letter-spacing: .12em;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: clamp(32px, 3.4vw, 44px);
+      font-weight: 750;
+      line-height: 1.25;
+      letter-spacing: -1.5px;
+    }
+
+    h1 span { display: block; }
+
+    .intro {
+      margin: 24px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .reading-note {
+      margin: 36px 0 0;
+      padding-left: 16px;
+      border-left: 2px solid var(--accent);
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .reading-note strong {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .directory { min-width: 0; }
+
+    .folder-tab {
+      display: inline-block;
+      padding: 8px 22px;
+      border: 1px solid var(--line);
+      border-bottom: 0;
+      border-radius: 12px 12px 0 0;
+      background: var(--surface);
+      color: var(--accent);
+      font: 500 13px/1.5 var(--mono);
+    }
+
+    .documents {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 0 16px 16px 16px;
+      background: var(--surface);
+      list-style: none;
+    }
+
+    .documents li + li { border-top: 1px solid var(--line); }
+
+    .document {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 24px;
+      align-items: center;
+      gap: 20px;
+      padding: 22px 26px;
+      color: inherit;
+      text-decoration: none;
+      transition: background-color .18s ease;
+    }
+
+    .document:hover { background: var(--background); }
+
+    .document:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: -4px;
+    }
+
+    .category {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 650;
+      line-height: 1.5;
+    }
+
+    .description {
+      margin: 7px 0 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .filename {
+      display: block;
+      color: var(--muted);
+      font: 11px/1.6 var(--mono);
+      overflow-wrap: anywhere;
+    }
+
+    .arrow {
+      color: var(--accent);
+      font-size: 22px;
+      transition: transform .18s ease;
+    }
+
+    .document:hover .arrow { transform: translateX(4px); }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 0 28px;
+      border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 220px minmax(0, 1fr); gap: 32px; }
+    }
+
+    @media (max-width: 680px) {
+      .page { width: calc(100% - 36px); }
+      .masthead { padding: 20px 0; }
+      main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 36px 0; }
+      h1 span { display: inline; }
+      h1 span + span::before { content: " "; }
+      .intro { margin-top: 16px; }
+      .reading-note { margin-top: 20px; }
+      .document { padding: 20px; gap: 12px; }
+      h2 { font-size: 17px; }
+      .footer { flex-direction: column; gap: 4px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .document, .arrow { transition: none; }
+      .document:hover .arrow { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <span class="brand">Copilot2API</span>
+      <span class="masthead-label">项目文档 / HTML</span>
+    </header>
+
+    <main>
+      <section aria-labelledby="page-title">
+        <p class="eyebrow">DOCUMENT LIBRARY</p>
+        <h1 id="page-title"><span>Copilot2API</span><span>文档导航</span></h1>
+        <p class="intro">从接入注意事项与请求头参考，到模型实测、协议实现与问题复盘。这里汇集 5 篇 HTML 文档，点击即可阅读。</p>
+        <p class="reading-note">
+          <strong>第一次使用？</strong>
+          建议先阅读「访问 GitHub 模型注意事项」，再按需要查阅能力报告或排障文档。
+        </p>
+      </section>
+
+      <nav class="directory" aria-label="HTML 文档">
+        <div class="folder-tab">docs/</div>
+        <ul class="documents">
+          <li>
+            <a class="document" href="direct-mode-request-headers.html">
+              <div>
+                <span class="category">请求头参考</span>
+                <h2>OpenCode · Direct 模式请求头</h2>
+                <p class="description">分别列出 GPT、Anthropic、Gemini 的上游请求头，说明三头透传、beta 构造及协议路由差异。</p>
+                <code class="filename">direct-mode-request-headers.html</code>
+              </div>
+              <span class="arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a class="document" href="responses-stream-item-id-stabilization.html">
+              <div>
+                <span class="category">协议实现</span>
+                <h2>流式响应中的 item_id 稳定化</h2>
+                <p class="description">原生 /v1/responses 的 ID 轮换问题、稳定化实现与多轮会话兼容性。</p>
+                <code class="filename">responses-stream-item-id-stabilization.html</code>
+              </div>
+              <span class="arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a class="document" href="copilot2api-quick-start.html">
+              <div>
+                <span class="category">接入指南</span>
+                <h2>访问 GitHub 模型注意事项</h2>
+                <p class="description">接入前了解身份认证、请求头、模型命名与上游能力边界。</p>
+                <code class="filename">copilot2api-quick-start.html</code>
+              </div>
+              <span class="arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a class="document" href="gpt6-capability-report.html">
+              <div>
+                <span class="category">专项实测</span>
+                <h2>GPT-6 系列模型能力实测</h2>
+                <p class="description">对比 GPT-6 系列的推理、工具、多模态与跨端点路由表现。</p>
+                <code class="filename">gpt6-capability-report.html</code>
+              </div>
+              <span class="arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a class="document" href="copilot2api-issues-retrospective.html">
+              <div>
+                <span class="category">问题复盘</span>
+                <h2>测试与咨询问题复盘</h2>
+                <p class="description">按现象、分析与解决方案梳理认证、流式连接、缓存及上游限制等问题。</p>
+                <code class="filename">copilot2api-issues-retrospective.html</code>
+              </div>
+              <span class="arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </main>
+
+    <footer class="footer">
+      <span>Copilot2API · 接入 / 能力 / 排障</span>
+      <span>文档在当前标签页打开，使用浏览器后退返回目录。</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +17,71 @@ import (
 	"github.com/whtsky/copilot2api/internal/models"
 	"github.com/whtsky/copilot2api/internal/upstream"
 )
+
+func TestHandler_SessionHeaders(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		endpoint string
+		target   string
+	}{
+		{"chat passthrough", "/chat/completions", "/chat/completions"},
+		{"responses passthrough", "/responses", "/responses"},
+		{"chat to responses", "/chat/completions", "/responses"},
+		{"responses to chat", "/responses", "/chat/completions"},
+		{"embeddings", "/embeddings", "/embeddings"},
+	} {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", tc.name, stream), func(t *testing.T) {
+				sessionHeaders := http.Header{
+					"X-Interaction-Id":   {"interaction-1", "interaction-2"},
+					"X-Session-Affinity": {"affinity-original"},
+					"X-Session-Id":       {"session-original"},
+				}
+				calls := 0
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path == "/models" {
+						fmt.Fprintf(w, `{"data":[{"id":"test-model","supported_endpoints":[%q]}]}`, tc.target)
+						return
+					}
+					calls++
+					if r.URL.Path != tc.target {
+						t.Errorf("path = %s, want %s", r.URL.Path, tc.target)
+					}
+					for name, values := range sessionHeaders {
+						if !slices.Equal(r.Header.Values(name), values) {
+							t.Errorf("%s = %q, want %q", name, r.Header.Values(name), values)
+						}
+					}
+					if r.Header.Get("Cache-Control") != "no-cache" {
+						t.Error("existing Cache-Control forwarding changed")
+					}
+					if r.Header.Get("Authorization") != "Bearer test-token" || r.Header.Get("X-Unrelated") != "" {
+						t.Error("authorization or unrelated header policy changed")
+					}
+					if stream {
+						fmt.Fprint(w, "data: [DONE]\n\n")
+					} else {
+						fmt.Fprint(w, `{"id":"test","model":"test-model","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"output":[]}`)
+					}
+				}))
+				defer server.Close()
+				client := upstream.NewClient(&stubTokenProvider{baseURL: server.URL}, nil)
+				h := &Handler{upstream: client, modelsCache: models.NewCache(client, time.Minute)}
+				body := fmt.Sprintf(`{"model":"test-model","messages":[{"role":"user","content":"hi"}],"input":"hi","stream":%t}`, stream)
+				req := httptest.NewRequest(http.MethodPost, "/v1"+tc.endpoint, strings.NewReader(body))
+				req.Header = sessionHeaders.Clone()
+				req.Header.Set("Cache-Control", "no-cache")
+				req.Header.Set("Authorization", "Bearer downstream-key")
+				req.Header.Set("X-Unrelated", "do-not-forward")
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != http.StatusOK || calls != 1 {
+					t.Fatalf("status = %d, upstream calls = %d, body = %s", rec.Code, calls, rec.Body.String())
+				}
+			})
+		}
+	}
+}
 
 func TestAddCopilotHeaders(t *testing.T) {
 	req, err := http.NewRequest("POST", "http://example.com", nil)
@@ -27,14 +94,14 @@ func TestAddCopilotHeaders(t *testing.T) {
 
 	// Test required headers
 	expectedHeaders := map[string]string{
-		"Authorization":         "Bearer " + token,
-		"User-Agent":            copilot.CopilotUserAgent,
-		"Editor-Version":        copilot.EditorVersion,
-		"Editor-Plugin-Version": copilot.EditorPluginVersion,
+		"Authorization":          "Bearer " + token,
+		"User-Agent":             copilot.CopilotUserAgent,
+		"Editor-Version":         copilot.EditorVersion,
+		"Editor-Plugin-Version":  copilot.EditorPluginVersion,
 		"Copilot-Integration-Id": "vscode-chat",
-		"Openai-Intent":         "conversation-agent",
-		"Content-Type":          "application/json",
-		"X-Github-Api-Version":  "2026-06-01",
+		"Openai-Intent":          "conversation-agent",
+		"Content-Type":           "application/json",
+		"X-Github-Api-Version":   "2026-06-01",
 	}
 
 	for header, expectedValue := range expectedHeaders {
@@ -87,9 +154,9 @@ func TestCollectForwardHeaders(t *testing.T) {
 
 func TestIsStreamingRequest_Handler(t *testing.T) {
 	tests := []struct {
-		name      string
-		body      string
-		expected  bool
+		name     string
+		body     string
+		expected bool
 	}{
 		{
 			name:     "streaming request",

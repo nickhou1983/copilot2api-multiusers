@@ -35,7 +35,7 @@ type Client struct {
 func NewTransport() *http.Transport {
 	return &http.Transport{
 		DialContext:           (&net.Dialer{Timeout: 30 * time.Second}).DialContext,
-		TLSClientConfig:      &tls.Config{MinVersion: tls.VersionTLS12},
+		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 		MaxIdleConns:          100,
 		MaxIdleConnsPerHost:   20,
 		IdleConnTimeout:       120 * time.Second,
@@ -63,12 +63,13 @@ func NewClient(tp TokenProvider, transport *http.Transport) *Client {
 
 // Request configures a single upstream request.
 type Request struct {
-	Method      string
-	Endpoint    string
-	Body        interface{} // []byte, io.Reader, or JSON-marshalable struct; nil for no body
-	QueryString string      // raw query string to append (without leading '?')
-	Stream      bool        // if true, returns *http.Response instead of reading body
-	ExtraHeaders map[string]string // additional headers to set after copilot headers
+	Method         string
+	Endpoint       string
+	Body           interface{}       // []byte, io.Reader, or JSON-marshalable struct; nil for no body
+	QueryString    string            // raw query string to append (without leading '?')
+	Stream         bool              // if true, returns *http.Response instead of reading body
+	ExtraHeaders   map[string]string // additional headers to set after copilot headers
+	SessionHeaders http.Header       // incoming headers; only the session/interaction allowlist is forwarded
 }
 
 const (
@@ -139,6 +140,12 @@ func (c *Client) Do(ctx context.Context, r Request) (*http.Response, []byte, err
 
 	for k, v := range r.ExtraHeaders {
 		req.Header.Set(k, v)
+	}
+
+	for _, name := range []string{"X-Interaction-Id", "X-Session-Affinity", "X-Session-Id"} {
+		if values := r.SessionHeaders.Values(name); len(values) > 0 {
+			req.Header[name] = append([]string(nil), values...)
+		}
 	}
 
 	resp, err := c.HTTPClient.Do(req)

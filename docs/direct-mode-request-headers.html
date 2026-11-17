@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="OpenCode 经 Copilot2API Direct 模式调用 GPT、Anthropic、Gemini 的出站请求头：固定画像、透传白名单、Anthropic beta 与路由差异。">
+  <title>Direct 模式请求头 · Copilot2API</title>
+  <script>
+    (() => {
+      const param = new URLSearchParams(window.location.search).get("clawpilotTheme");
+      const theme =
+        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --cp-bg: #f7f4ef;
+      --cp-bg-elevated: #fcfbf8;
+      --cp-surface: #ffffff;
+      --cp-surface-soft: #f5f5f5;
+      --cp-border: #dedede;
+      --cp-border-strong: #919191;
+      --cp-text: #242424;
+      --cp-text-muted: #5c5c5c;
+      --cp-text-soft: #6f6f6f;
+      --cp-accent: #b11f4b;
+      --cp-accent-hover: #9a1a41;
+      --cp-accent-soft: rgba(177, 31, 75, 0.08);
+      --cp-accent-fg: #ffffff;
+      --cp-success: #16a34a;
+      --cp-danger: #dc2626;
+      --cp-warning: #f59e0b;
+      --cp-link: #0078d4;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+      --cp-overlay: rgba(255, 255, 255, 0.8);
+      --cp-panel: rgba(255, 255, 255, 0.86);
+      --cp-panel-strong: rgba(255, 255, 255, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.55);
+      --cp-highlight: rgba(177, 31, 75, 0.12);
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --cp-bg: #3d3b3a;
+      --cp-bg-elevated: #343231;
+      --cp-surface: #292929;
+      --cp-surface-soft: #2e2e2e;
+      --cp-border: #474747;
+      --cp-border-strong: #5f5f5f;
+      --cp-text: #dedede;
+      --cp-text-muted: #919191;
+      --cp-text-soft: #b0b0b0;
+      --cp-accent: #fd8ea1;
+      --cp-accent-hover: #fb7b91;
+      --cp-accent-soft: rgba(253, 142, 161, 0.14);
+      --cp-accent-fg: #1a1a1a;
+      --cp-success: #4ade80;
+      --cp-danger: #f87171;
+      --cp-warning: #fbbf24;
+      --cp-link: #4da6ff;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      --cp-overlay: rgba(41, 41, 41, 0.88);
+      --cp-panel: rgba(41, 41, 41, 0.72);
+      --cp-panel-strong: rgba(41, 41, 41, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.04);
+      --cp-highlight: rgba(253, 142, 161, 0.12);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 24px; }
+    body { margin: 0; background: var(--cp-bg); color: var(--cp-text); font: 16px/1.75 "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif; }
+    a { color: var(--cp-accent); text-underline-offset: 4px; }
+    a:hover { color: var(--cp-accent-hover); }
+    a:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 4px; }
+    code, pre, .eyebrow, .tag { font-family: Consolas, "Courier New", Courier, monospace; }
+    code { font-size: .9em; overflow-wrap: anywhere; }
+    .page { width: min(1200px, calc(100% - 64px)); margin: auto; }
+    .masthead, footer { display: flex; justify-content: space-between; gap: 16px; padding: 24px 0; border-bottom: 1px solid var(--cp-border); }
+    .masthead a { font-weight: 650; }
+    .meta { color: var(--cp-text-muted); font-size: 13px; }
+    .hero { padding: 56px 0 32px; max-width: 880px; }
+    .eyebrow { color: var(--cp-accent); font-size: 13px; letter-spacing: .12em; }
+    h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.2; margin: 16px 0 24px; letter-spacing: -1px; }
+    h2 { font-size: 26px; line-height: 1.4; margin: 0 0 16px; }
+    h3 { font-size: 19px; margin: 24px 0 12px; }
+    p { margin: 12px 0; }
+    .lead { color: var(--cp-text-muted); font-size: 18px; }
+    .tag { display: inline-block; border: 1px solid var(--cp-border); border-radius: .625rem; padding: 4px 12px; font-size: 12px; background: var(--cp-surface); }
+    .contents { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 16px 0 32px; }
+    .contents a { font-size: 14px; }
+    section { margin: 0 0 32px; padding: 32px; background: var(--cp-surface); border: 1px solid var(--cp-border); border-radius: 16px; }
+    .note { border: 1px solid var(--cp-border); background: var(--cp-accent-soft); padding: 16px 20px; border-radius: .625rem; margin: 20px 0; }
+    .route { border: 1px solid var(--cp-border); border-radius: .625rem; padding: 16px; background: var(--cp-bg-elevated); overflow-wrap: anywhere; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--cp-border); border-radius: .625rem; margin: 20px 0; }
+    .table-wrap:focus-visible { outline: 3px solid var(--cp-accent); outline-offset: 2px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    th, td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--cp-border); }
+    th { background: var(--cp-surface-soft); font-weight: 650; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .matrix { min-width: 800px; }
+    pre { margin: 16px 0; padding: 20px; overflow-x: auto; background: var(--cp-bg-elevated); border: 1px solid var(--cp-border); border-radius: .625rem; font-size: 13px; line-height: 1.8; }
+    pre code { overflow-wrap: normal; font-size: inherit; }
+    .sources { padding-left: 24px; }
+    .sources li { margin: 8px 0; }
+    footer { border-top: 1px solid var(--cp-border); border-bottom: 0; color: var(--cp-text-muted); font-size: 13px; }
+    @media (max-width: 680px) {
+      .page { width: calc(100% - 32px); }
+      .masthead, footer { flex-direction: column; gap: 8px; }
+      .hero { padding-top: 32px; }
+      section { padding: 20px; }
+      th, td { padding: 12px; }
+      h2 { font-size: 23px; }
+    }
+    @media print {
+      .page { width: 100%; }
+      .contents, .masthead { display: none; }
+      .hero { padding-top: 0; }
+      section { padding: 16px; border-radius: 0; }
+      .table-wrap, pre { overflow: visible; }
+      .matrix { min-width: 0; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+      tr, pre, .note { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <a href="index.html">← Copilot2API 文档导航</a>
+      <span class="meta">源码分析 · 2026-11-05 · 仅 Direct 模式</span>
+    </header>
+    <main>
+      <div class="hero">
+        <p class="eyebrow">OUTBOUND REQUEST HEADERS</p>
+        <h1>OpenCode 请求头<br>Direct 模式参考</h1>
+        <p class="lead">分别查看 GPT、Anthropic 与 Gemini 的上游请求头，明确哪些由代理生成、哪些来自客户端，以及协议转换时哪些规则仍然成立。</p>
+        <span class="tag">OpenCode → Copilot2API → Copilot API</span>
+        <div class="note"><strong>阅读边界：</strong>本文只描述 <strong>Copilot2API 发往 Copilot 上游</strong>的推理请求，前提是所选账号使用 <code>auth_mode: "direct"</code>。不推断 OpenCode 自身完整的入站头，也不包含模型列表与用量查询。三个会话头的透传以当前工作区实现为准；发布本页不会自动部署代理代码。</div>
+      </div>
+      <nav class="contents" aria-label="本文目录">
+        <a href="#common">公共画像</a>
+        <a href="#matrix">三类模型对照</a>
+        <a href="#gpt">GPT</a>
+        <a href="#anthropic">Anthropic</a>
+        <a href="#gemini">Gemini</a>
+        <a href="#boundaries">透传边界</a>
+        <a href="#sources">源码索引</a>
+      </nav>
+
+      <section id="common" aria-labelledby="common-title">
+        <p class="eyebrow">01 / SHARED PROFILE</p>
+        <h2 id="common-title">公共画像：三类模型共用</h2>
+        <p>Direct 模式使用 <code>ProfileOpencode</code>，上游基础地址为 <code>https://api.githubcopilot.com</code>。画像由账号模式选择，不是根据客户端 User-Agent 或模型厂商判断。</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Direct 公共请求头">
+          <table>
+            <thead><tr><th scope="col">请求头</th><th scope="col">值</th><th scope="col">来源 / 约束</th></tr></thead>
+            <tbody>
+              <tr><td><code>Authorization</code></td><td><code>Bearer &lt;GitHub OAuth Token&gt;</code></td><td>所选账号的 GitHub Token，不是客户端 API Key。</td></tr>
+              <tr><td><code>Content-Type</code></td><td><code>application/json</code></td><td>默认值；OpenAI / Gemini 入口允许客户端非空同名头覆盖。</td></tr>
+              <tr><td><code>User-Agent</code></td><td><code>opencode/0.4.2</code></td><td>代理写死的画像版本，不读取客户端真实版本；需定期核对并更新，见下方维护说明。</td></tr>
+              <tr><td><code>Openai-Intent</code></td><td><code>conversation-edits</code></td><td>固定值，即使模型是 Anthropic 或 Gemini 也一样。</td></tr>
+              <tr><td><code>X-Github-Api-Version</code></td><td><code>2026-06-01</code></td><td>固定值。</td></tr>
+              <tr><td><code>X-Initiator</code></td><td><code>user</code></td><td>固定值，不随工具调用、agent 续轮等消息内容动态变化。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note"><strong>OpenCode 版本需定期更新：</strong><code>opencode/0.4.2</code> 是当前源码声明的画像值，不代表 OpenCode 最新版本，也不会随客户端升级自动变化。维护时需定期核对 OpenCode 的正式发布版本及 Copilot 请求头实现，确认兼容性后更新 <code>internal/copilot/headers.go</code> 中的 <code>OpencodeVersion</code>（<code>OpencodeUserAgent</code> 由其拼接），同步修改本文与其他相关文档的版本示例，并重新构建、部署代理后生效。仅修改文档或升级客户端不会改变代理的出站版本号；不要只为追新而声明未经核对的版本。</div>
+        <p class="meta">构造顺序：固定画像 → 流式默认 <code>Accept</code> → 各协议 <code>ExtraHeaders</code> → 三个会话头白名单。后设置的同名头优先。</p>
+      </section>
+
+      <section id="matrix" aria-labelledby="matrix-title">
+        <p class="eyebrow">02 / COMPARISON</p>
+        <h2 id="matrix-title">三类模型：差异来自路径，不是名称</h2>
+        <p>下表在公共画像之上，对比常见调用方式。横向滚动可查看完整内容。</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="GPT Anthropic Gemini 请求头对照">
+          <table class="matrix">
+            <thead><tr><th scope="col">字段 / 行为</th><th scope="col">GPT · OpenAI 入口</th><th scope="col">Anthropic · 原生 Messages</th><th scope="col">Gemini · OpenAI 或 Gemini 入口</th></tr></thead>
+            <tbody>
+              <tr><td>公共画像</td><td colspan="3">均包含上一节的六个头；身份与认证逻辑相同。</td></tr>
+              <tr><td><code>Content-Type</code></td><td>默认 JSON；客户端非空值可覆盖。</td><td>固定 JSON；忽略客户端值。</td><td>默认 JSON；客户端非空值可覆盖。</td></tr>
+              <tr><td><code>Accept</code></td><td>流式默认 SSE；客户端非空值可覆盖。非流式仅透传客户端非空值。</td><td>流式固定 SSE；非流式不主动设置。不透传客户端值。</td><td>与 GPT 列相同。</td></tr>
+              <tr><td><code>Cache-Control</code></td><td>客户端非空值透传。</td><td>不透传、不主动设置。</td><td>客户端非空值透传。</td></tr>
+              <tr><td><code>X-Interaction-Id</code></td><td colspan="3">客户端存在时原值透传；保留重复值；不自动生成。</td></tr>
+              <tr><td><code>x-session-affinity</code></td><td colspan="3">客户端存在时原值透传；保留重复值；不自动生成。</td></tr>
+              <tr><td><code>X-Session-Id</code></td><td colspan="3">客户端存在时原值透传；保留重复值；不自动生成。</td></tr>
+              <tr><td><code>anthropic-version</code></td><td>不设置。</td><td><code>2023-06-01</code></td><td>不设置。</td></tr>
+              <tr><td><code>anthropic-beta</code></td><td>不设置。</td><td>代理构造，见 Anthropic 一节。</td><td>不设置。</td></tr>
+              <tr><td><code>x-api-key</code> / <code>x-goog-api-key</code></td><td colspan="3">不透传给上游；上游统一用账号的 Bearer Token。</td></tr>
+              <tr><td>编辑器标识 / <code>X-Request-Id</code></td><td colspan="3">不设置，也不透传客户端值。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note"><strong>共同示例前提：</strong>下方三个示例均为流式推理请求，客户端发送 <code>Content-Type: application/json</code>、<code>Accept: text/event-stream</code> 和三个会话头，不携带 <code>Cache-Control</code>。所有 Token / ID 均为占位符。</div>
+      </section>
+
+      <section id="gpt" aria-labelledby="gpt-title">
+        <p class="eyebrow">03 / GPT</p>
+        <h2 id="gpt-title">GPT：OpenAI 协议入口</h2>
+        <p class="route"><code>/v1/chat/completions</code> 或 <code>/v1/responses</code> → 根据模型能力保留或转换 → 上游 <code>/chat/completions</code> 或 <code>/responses</code></p>
+        <pre><code>Authorization: Bearer &lt;GitHub OAuth Token&gt;
+Content-Type: application/json
+User-Agent: opencode/0.4.2
+Openai-Intent: conversation-edits
+X-Github-Api-Version: 2026-06-01
+X-Initiator: user
+Accept: text/event-stream
+X-Interaction-Id: &lt;客户端交互 ID&gt;
+X-Session-Affinity: &lt;客户端亲和值&gt;
+X-Session-Id: &lt;客户端会话 ID&gt;</code></pre>
+        <p>客户端 <code>Content-Type</code>、<code>Accept</code>、<code>Cache-Control</code> 的非空值由 <code>collectForwardHeaders()</code> 收集；三个会话头由统一上游客户端单独复制。流式、非流式以及 Chat ↔ Responses 转换均遵循同一规则，没有额外的 GPT 专属头。</p>
+        <p class="meta">如果 GPT 通过 <code>/v1/messages</code> 入口访问，并转换到 OpenAI 上游接口，则使用 Anthropic 入口的头策略：不透传客户端 Content-Type / Accept / Cache-Control，也不添加原生 Anthropic 专属头。</p>
+      </section>
+
+      <section id="anthropic" aria-labelledby="anthropic-title">
+        <p class="eyebrow">04 / ANTHROPIC</p>
+        <h2 id="anthropic-title">Anthropic：原生 Messages 路径</h2>
+        <p class="route"><code>/v1/messages</code> → 模型能力支持原生 Messages → 上游 <code>/v1/messages</code></p>
+        <pre><code>Authorization: Bearer &lt;GitHub OAuth Token&gt;
+Content-Type: application/json
+User-Agent: opencode/0.4.2
+Openai-Intent: conversation-edits
+X-Github-Api-Version: 2026-06-01
+X-Initiator: user
+Accept: text/event-stream
+X-Interaction-Id: &lt;客户端交互 ID&gt;
+X-Session-Affinity: &lt;客户端亲和值&gt;
+X-Session-Id: &lt;客户端会话 ID&gt;
+anthropic-version: 2023-06-01
+anthropic-beta: interleaved-thinking-2025-05-14</code></pre>
+        <h3>anthropic-beta 的构造规则</h3>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Anthropic beta 构造规则">
+          <table>
+            <thead><tr><th scope="col">条件</th><th scope="col">行为</th></tr></thead>
+            <tbody>
+              <tr><td>所有原生 Messages / count_tokens 请求</td><td>始终包含 <code>interleaved-thinking-2025-05-14</code>。</td></tr>
+              <tr><td>请求体顶层存在 <code>context_management</code> 字段</td><td>追加 <code>context-management-2025-06-27</code> 和 <code>compact-2026-01-12</code>；按字段是否存在判断，不要求出现 compaction edit。</td></tr>
+              <tr><td>客户端 beta token 以 <code>computer-use-</code> 开头且有非空后缀</td><td>去掉 token 两端空白、区分大小写匹配前缀；跨逗号分隔值及重复头去重后追加。</td></tr>
+              <tr><td>其他客户端 beta</td><td>不透传。Messages 入口的 <code>context-1m*</code> 仅用于本地选择模型变体，不发送上游。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>原生 <code>/v1/messages/count_tokens</code> 也使用同样的版本、beta 和会话头策略；它是非流式请求，不主动设置 <code>Accept</code>。</p>
+        <div class="note"><strong>Claude 模型 ≠ 一定有 Anthropic 头。</strong>如果客户端从 OpenAI 入口调用 Claude，采用 OpenAI 入口策略，不添加这两个专属头。如果从 Messages 入口进入，但模型不支持原生 Messages，代理转换到 Responses / Chat Completions 后也不添加这两个头；客户端 Content-Type / Accept / Cache-Control 仍不透传，流式 Accept 由代理设置。</div>
+      </section>
+
+      <section id="gemini" aria-labelledby="gemini-title">
+        <p class="eyebrow">05 / GEMINI</p>
+        <h2 id="gemini-title">Gemini：向 Copilot 的 OpenAI 接口发送</h2>
+        <p class="route">OpenAI 入口，或 <code>/v1beta/models/&lt;model&gt;:generateContent</code> / <code>:streamGenerateContent</code> → 上游 <code>/chat/completions</code> 或 <code>/responses</code></p>
+        <pre><code>Authorization: Bearer &lt;GitHub OAuth Token&gt;
+Content-Type: application/json
+User-Agent: opencode/0.4.2
+Openai-Intent: conversation-edits
+X-Github-Api-Version: 2026-06-01
+X-Initiator: user
+Accept: text/event-stream
+X-Interaction-Id: &lt;客户端交互 ID&gt;
+X-Session-Affinity: &lt;客户端亲和值&gt;
+X-Session-Id: &lt;客户端会话 ID&gt;</code></pre>
+        <p>Gemini 入口的普通头白名单同样只有 <code>Content-Type</code>、<code>Accept</code>、<code>Cache-Control</code>；三个会话头独立透传。代理不向 Google 原生 API 直连，不透传 <code>x-goog-api-key</code>，不自动添加 Google SDK 专属头。</p>
+        <p class="meta">如果 Gemini 模型通过 Messages 入口访问并转换，则遵循该入口的转换策略，而不是根据 Gemini 名称切换请求头。</p>
+      </section>
+
+      <section id="boundaries" aria-labelledby="boundaries-title">
+        <p class="eyebrow">06 / BOUNDARIES</p>
+        <h2 id="boundaries-title">“原样透传”的准确边界</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="请求头边界说明">
+          <table>
+            <thead><tr><th scope="col">事项</th><th scope="col">当前行为</th></tr></thead>
+            <tbody>
+              <tr><td>三个会话头</td><td>复制 Go 入站请求中解析出的全部值；缺失不生成、不验证 ID 格式、不建立代理内部会话映射。HTTP 头名大小写可能规范化，传输栈也可能规范化空白；不是原始报文字节透传。</td></tr>
+              <tr><td>账号选择</td><td>仍由客户端 API Key 选择账号；会话头不参与账号绑定、负载均衡或亲和路由。</td></tr>
+              <tr><td>普通白名单</td><td>Content-Type / Accept / Cache-Control 使用 <code>Header.Get()</code> 的非空首值；这与三个会话头的多值复制不同。</td></tr>
+              <tr><td>不复制客户端画像</td><td>不透传客户端 User-Agent、X-Initiator、Openai-Intent、X-Github-Api-Version、编辑器标识、X-Request-Id 或任意 SDK 追踪头。</td></tr>
+              <tr><td>不生成的标识</td><td>Direct 画像不生成 <code>Editor-Version</code>、<code>Editor-Plugin-Version</code>、<code>Copilot-Integration-Id</code>、<code>X-Request-Id</code>。</td></tr>
+              <tr><td>HTTP 传输字段</td><td>示例省略 Go 管理的 Host / HTTP/2 :authority，以及按实际情况添加的 Accept-Encoding、Content-Length 或传输编码。客户端 Accept-Encoding 不在透传白名单内。</td></tr>
+              <tr><td>响应头不属于请求头</td><td>例如 <code>X-Accel-Buffering: no</code> 是代理向客户端发送的 SSE 响应头，不应混入上游请求清单。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="sources" aria-labelledby="sources-title">
+        <p class="eyebrow">07 / SOURCE MAP</p>
+        <h2 id="sources-title">源码索引与适用范围</h2>
+        <p>本文是 2026-11-05 当前工作区的代码行为快照，不是 OpenCode 官方请求头规范，也不承诺上游一定根据会话头实现缓存或亲和。实际代理进程需运行包含对应改动的版本。</p>
+        <ul class="sources">
+          <li><code>auth/client.go</code>：<code>GetToken()</code>、<code>GetBaseURL()</code>、<code>HeaderProfile()</code>。</li>
+          <li><code>internal/copilot/headers.go</code>：<code>AddHeadersForProfile()</code>，Direct 固定画像。</li>
+          <li><code>internal/upstream/client.go</code>：<code>Request.SessionHeaders</code>、<code>Client.Do()</code>，统一应用顺序与三头白名单。</li>
+          <li><code>proxy/handler.go</code>、<code>proxy/stream.go</code>：OpenAI 入口、转换路径与普通头白名单。</li>
+          <li><code>anthropic/handler.go</code>：原生 / 转换路由、<code>upstreamNativeHeaders()</code>、Token 计数。</li>
+          <li><code>gemini/handler.go</code>：Gemini 入口、上游调用及普通头白名单。</li>
+          <li><code>internal/accounts/registry.go</code>：API Key → 账号映射。</li>
+        </ul>
+        <p><a href="index.html">返回文档导航 →</a></p>
+      </section>
+    </main>
+    <footer><span>Copilot2API · Direct 模式请求头</span><span>静态 HTML · 无外部依赖 · 支持浅色 / 深色与打印</span></footer>
+  </div>
+</body>
+</html>

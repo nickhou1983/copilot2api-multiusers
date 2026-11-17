@@ -234,11 +234,12 @@ func (h *Handler) handleChatToResponsesNonStreaming(w http.ResponseWriter, r *ht
 	}
 
 	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       r.Method,
-		Endpoint:     "/responses",
-		Body:         reqBody,
-		QueryString:  r.URL.RawQuery,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         r.Method,
+		Endpoint:       "/responses",
+		Body:           reqBody,
+		QueryString:    r.URL.RawQuery,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
@@ -296,11 +297,12 @@ func (h *Handler) handleResponsesToChatNonStreaming(w http.ResponseWriter, r *ht
 	}
 
 	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       r.Method,
-		Endpoint:     "/chat/completions",
-		Body:         reqBody,
-		QueryString:  r.URL.RawQuery,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         r.Method,
+		Endpoint:       "/chat/completions",
+		Body:           reqBody,
+		QueryString:    r.URL.RawQuery,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
@@ -339,11 +341,12 @@ func (h *Handler) doNonStreamingRequest(r *http.Request, endpoint string) ([]byt
 	}
 
 	_, respData, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       r.Method,
-		Endpoint:     endpoint,
-		Body:         body,
-		QueryString:  r.URL.RawQuery,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         r.Method,
+		Endpoint:       endpoint,
+		Body:           body,
+		QueryString:    r.URL.RawQuery,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	return respData, err
 }
@@ -427,12 +430,13 @@ func (h *Handler) handleChatToResponsesStreaming(w http.ResponseWriter, r *http.
 	}
 
 	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       r.Method,
-		Endpoint:     "/responses",
-		Body:         reqBody,
-		QueryString:  r.URL.RawQuery,
-		Stream:       true,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         r.Method,
+		Endpoint:       "/responses",
+		Body:           reqBody,
+		QueryString:    r.URL.RawQuery,
+		Stream:         true,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
@@ -474,12 +478,13 @@ func (h *Handler) handleResponsesToChatStreaming(w http.ResponseWriter, r *http.
 	}
 
 	resp, _, err := h.upstream.Do(r.Context(), upstream.Request{
-		Method:       r.Method,
-		Endpoint:     "/chat/completions",
-		Body:         reqBody,
-		QueryString:  r.URL.RawQuery,
-		Stream:       true,
-		ExtraHeaders: collectForwardHeaders(r),
+		Method:         r.Method,
+		Endpoint:       "/chat/completions",
+		Body:           reqBody,
+		QueryString:    r.URL.RawQuery,
+		Stream:         true,
+		ExtraHeaders:   collectForwardHeaders(r),
+		SessionHeaders: r.Header,
 	})
 	if err != nil {
 		var upstreamErr *upstream.UpstreamError
