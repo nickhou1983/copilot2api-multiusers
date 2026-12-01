@@ -946,7 +946,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="title-body">
     <p class="kicker reveal">访问指南 · Access Guidelines</p>
     <h1 class="reveal">访问 GitHub 模型<br>注意事项</h1>
-    <p class="title-sub reveal">面向 Copilot2API 部署与接入，汇总访问 GitHub Copilot 模型前必须确认的账户命名、OpenCode / VS Code 身份验证、Token 获取、请求头画像、Anthropic Beta 过滤、API Key 隔离、Session 粘性与上游能力边界；附录补充并发、出口地域与用量管理建议。</p>
+    <p class="title-sub reveal">面向 Copilot2API 部署与接入，汇总访问 GitHub Copilot 模型前必须确认的账户命名、OpenCode / VS Code 身份验证、Token 获取、请求头画像、Anthropic Beta 过滤、API Key 隔离、Session 粘性与上游能力边界；附录补充并发、出口地域、用量管理与客户端隐私建议。</p>
   </div>
   <div class="stamp">Access Guide<small>2026-12-01 · 部署与接入</small></div>
   <div class="title-block reveal">
@@ -1318,7 +1318,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
 </section>
 
 <!-- ==================== SLIDE 08 · 附录 运行与合规注意事项 ==================== -->
-<section class="slide usage-guide-slide" aria-label="附录：账户并发、请求头、出口地域与用量管理">
+<section class="slide usage-guide-slide" aria-label="附录：账户并发、请求头、出口地域、用量管理与客户端隐私">
   <div class="s-top">
     <span class="doc-no">TD-2620</span>
     <span class="doc-sec">Appendix A — Operational Precautions</span>
@@ -1349,6 +1349,10 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
       <article class="note-card">
         <div class="nc-k">04 · 每账户合理用量</div>
         <p>按真实工作负载、套餐和企业预算设置限额，监控请求量、token 用量及限流情况，排查账户间异常大的用量差异。<strong>不要求各账户用量相同</strong>，不要刷量拉齐或轮换账户规避限额；遇到限流应降低频率并退避重试。</p>
+      </article>
+      <article class="note-card" style="grid-column: 1 / -1;">
+        <div class="nc-k">05 · Claude Code 类客户端与数据上报</div>
+        <p>接入本代理时，作为隐私与合规预防建议，尽量避免使用 Claude Code 及其各类衍生客户端，优先选择数据流向可审计的客户端。<a href="https://code.claude.com/docs/en/data-usage#telemetry-services">官方说明</a>部分使用指标、错误报告可能发送至 Anthropic 或第三方服务；具体取决于版本、配置及接入方式，衍生客户端需单独核查。<strong>不能据此认定所有客户端均会上报本机信息或因此触发封控。</strong></p>
       </article>
     </div>
     <div class="guide-strip reveal">
