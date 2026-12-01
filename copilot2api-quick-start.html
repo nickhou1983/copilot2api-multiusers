@@ -860,7 +860,7 @@ ul.sources li::before { content: "▸"; position: absolute; left: 4px; color: va
 .edit-toggle.active { border-color: var(--orange); background: var(--tint-orange); }
 body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); outline-offset: 3px; }
 
-/* 独立 7 页版本：压缩最后一页的高密度能力表，避免固定舞台溢出。 */
+/* 压缩 Q1 页的高密度能力表，避免固定舞台溢出。 */
 .quick-q1 .sec-head { margin-bottom: 10px; }
 .quick-q1 .sec-lede { font-size: 17px; line-height: 1.4; margin-bottom: 10px; }
 .quick-q1 th { padding: 8px 14px; font-size: 13px; }
@@ -946,12 +946,12 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="title-body">
     <p class="kicker reveal">访问指南 · Access Guidelines</p>
     <h1 class="reveal">访问 GitHub 模型<br>注意事项</h1>
-    <p class="title-sub reveal">面向 Copilot2API 部署与接入，汇总访问 GitHub Copilot 模型前必须确认的账户命名、OpenCode / VS Code 身份验证、Token 获取、请求头画像、Anthropic Beta 过滤、API Key 隔离、Session 粘性与上游能力边界。</p>
+    <p class="title-sub reveal">面向 Copilot2API 部署与接入，汇总访问 GitHub Copilot 模型前必须确认的账户命名、OpenCode / VS Code 身份验证、Token 获取、请求头画像、Anthropic Beta 过滤、API Key 隔离、Session 粘性与上游能力边界；附录补充并发、出口地域与用量管理建议。</p>
   </div>
-  <div class="stamp">Access Guide<small>2026-08-26 · 部署与接入</small></div>
+  <div class="stamp">Access Guide<small>2026-12-01 · 部署与接入</small></div>
   <div class="title-block reveal">
-    <div class="tb"><div class="tb-k">Report Date / 报告日期</div><div class="tb-v">2026-08-26</div></div>
-    <div class="tb"><div class="tb-k">Scope / 范围</div><div class="tb-v">7 页 · 部署与接入</div></div>
+    <div class="tb"><div class="tb-k">Report Date / 报告日期</div><div class="tb-v">2026-12-01</div></div>
+    <div class="tb"><div class="tb-k">Scope / 范围</div><div class="tb-v">8 页 · 部署与接入（含附录）</div></div>
     <div class="tb"><div class="tb-k">Method / 方法</div><div class="tb-v">源码核对 + 上游实测</div></div>
     <div class="tb"><div class="tb-k">Companion / 姊妹文档</div><div class="tb-v"><code>issues-retrospective.html</code></div></div>
   </div>
@@ -962,7 +962,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2620</span>
     <span class="doc-sec">Operating Guide — Global Guardrails</span>
-    <span class="doc-pg">02 / 7</span>
+    <span class="doc-pg">02 / 8</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -1018,7 +1018,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2620</span>
     <span class="doc-sec">Operating Guide — Authentication &amp; Token Flow</span>
-    <span class="doc-pg">03 / 7</span>
+    <span class="doc-pg">03 / 8</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -1096,7 +1096,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2620</span>
     <span class="doc-sec">Operating Guide — Client Header Profiles</span>
-    <span class="doc-pg">04 / 7</span>
+    <span class="doc-pg">04 / 8</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -1164,7 +1164,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2620</span>
     <span class="doc-sec">Operating Guide — Anthropic Beta Firewall</span>
-    <span class="doc-pg">05 / 7</span>
+    <span class="doc-pg">05 / 8</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -1217,7 +1217,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2620</span>
     <span class="doc-sec">Operating Guide — Integration Topology</span>
-    <span class="doc-pg">06 / 7</span>
+    <span class="doc-pg">06 / 8</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -1266,7 +1266,7 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   <div class="s-top">
     <span class="doc-no">TD-2620</span>
     <span class="doc-sec">Issue 01 — Upstream Gaps</span>
-    <span class="doc-pg">07 / 7</span>
+    <span class="doc-pg">07 / 8</span>
   </div>
   <div class="s-body">
     <div class="sec-head reveal">
@@ -1316,13 +1316,55 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
   </div>
   <div class="s-foot"><span>Issue 01 · Upstream Gaps (1 of 2)</span><span>2026-08-04</span></div>
 </section>
+
+<!-- ==================== SLIDE 08 · 附录 运行与合规注意事项 ==================== -->
+<section class="slide usage-guide-slide" aria-label="附录：账户并发、请求头、出口地域与用量管理">
+  <div class="s-top">
+    <span class="doc-no">TD-2620</span>
+    <span class="doc-sec">Appendix A — Operational Precautions</span>
+    <span class="doc-pg">08 / 8</span>
+  </div>
+  <div class="s-body">
+    <div class="sec-head reveal">
+      <div class="sec-no">A</div>
+      <div>
+        <div class="sec-label">Appendix — 运行与合规注意事项</div>
+        <h2>控制账户并发，保留真实上下文，遵守企业策略</h2>
+      </div>
+    </div>
+    <p class="sec-lede reveal">以下为部署与运维建议，不是 GitHub 公布的封控判定规则，也不构成账户安全保证。具体要求以 GitHub 官方条款、套餐限额和企业管理员策略为准。</p>
+    <div class="note-grid reveal">
+      <article class="note-card">
+        <div class="nc-k">01 · 单账户会话并发</div>
+        <p>建议避免单个账户同时承载多个活跃会话，按真实用户隔离账户，并设置合理的并发上限。并发会话可能携带不同交互 ID；但<strong>多个交互 ID 本身不等于违规</strong>，不能据此断言会被封控。</p>
+      </article>
+      <article class="note-card">
+        <div class="nc-k">02 · 必要请求头完整性</div>
+        <p>网关应按第 4 页的白名单保留客户端实际提供的 <code>X-Interaction-Id</code>、<code>x-session-affinity</code>、<code>X-Session-Id</code>，保留原值和重复值，不删除、不伪造。身份与协议头仍遵循各自规则，<strong>不是透传全部请求头</strong>。</p>
+      </article>
+      <article class="note-card">
+        <div class="nc-k">03 · 出口 IP 与企业地域策略</div>
+        <p>核对 GitHub 实际看到的网关／代理出口 IP，并遵守企业批准的网络与地域要求。例如企业策略要求美国出口，应使用美国出口。但<strong>不能仅凭企业注册地推定 GitHub 要求源 IP 同国</strong>；具体出口要求须以实际策略为准。</p>
+      </article>
+      <article class="note-card">
+        <div class="nc-k">04 · 每账户合理用量</div>
+        <p>按真实工作负载、套餐和企业预算设置限额，监控请求量、token 用量及限流情况，排查账户间异常大的用量差异。<strong>不要求各账户用量相同</strong>，不要刷量拉齐或轮换账户规避限额；遇到限流应降低频率并退避重试。</p>
+      </article>
+    </div>
+    <div class="guide-strip reveal">
+      <div class="gs-k">Evidence Boundary</div>
+      <div>GitHub <a href="https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/usage-limits">官方文档</a>确认存在限流与防滥用措施；本附录未取得其“按交互 ID 判断真实用户”或“通过 Agent 分析缺失请求头”的公开依据，不将这些说法写作事实。</div>
+    </div>
+  </div>
+  <div class="s-foot"><span>Appendix A · Operational Precautions</span><span>2026-12-01</span></div>
+</section>
 </main>
 </div>
 
 <!-- 页码指示 + 导航按钮(舞台之外的 UI) -->
 <div class="deck-controls" aria-hidden="true">
   <button id="navPrev" title="上一页 (←)">‹</button>
-  <span id="pageIndicator">01 / 7</span>
+  <span id="pageIndicator">01 / 8</span>
   <button id="navNext" title="下一页 (→)">›</button>
 </div>
 
