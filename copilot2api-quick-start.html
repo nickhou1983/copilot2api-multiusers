@@ -1143,16 +1143,20 @@ body.editing [contenteditable="true"] { outline: 1.5px dashed var(--orange); out
       </article>
     </div>
     <div class="native-header-bar reveal">
+      <div class="nh-k">Session / Interaction<br>Direct + Exchange</div>
+      <div><code>X-Interaction-Id</code>（交互标识） · <code>x-session-affinity</code>（亲和标识） · <code>X-Session-Id</code>（会话标识）<br>GPT、Anthropic、Gemini 均按同一白名单透传：客户端提供时保留原值和重复值，缺失不生成；这三个头不参与代理内部的账号选择。</div>
+    </div>
+    <div class="native-header-bar reveal">
       <div class="nh-k">Native Anthropic</div>
       <div>调用原生 <code>/v1/messages</code> 时，在上述身份画像之外再发送 <code>anthropic-version: 2023-06-01</code>；<code>anthropic-beta</code> 由代理按功能白名单重建，不应复制客户端任意值。</div>
     </div>
     <div class="source-reference reveal">
       <div class="source-ref"><div class="sr-k">OpenCode 源码</div><code>packages/opencode/src/plugin/github-copilot/copilot.ts</code><br>重点检查 fetch headers、<code>x-initiator</code> 与视觉载荷判断。</div>
       <div class="source-ref"><div class="sr-k">VS Code 源码</div><code>microsoft/vscode-copilot-chat</code><br>搜索 <code>GitHubCopilotChat</code>、<code>Copilot-Integration-Id</code>、<code>Openai-Intent</code> 的请求构造逻辑。</div>
-      <div class="source-ref"><div class="sr-k">本项目映射</div><code>internal/copilot/headers.go</code><br>更新常量与 profile 后，同步回归模型列表、真实调用和身份头缺失项。</div>
+      <div class="source-ref"><div class="sr-k">本项目映射</div><code>internal/copilot/headers.go</code> · <code>internal/upstream/client.go</code><br>分别维护身份画像与会话头白名单；更新后回归模型列表与真实调用。</div>
     </div>
   </div>
-  <div class="s-foot"><span>Operating Guide · Client Header Profiles</span><span>2026-08-26</span></div>
+  <div class="s-foot"><span>Operating Guide · Client Header Profiles</span><span>2026-12-01</span></div>
 </section>
 
 <!-- ==================== SLIDE 05 · 使用前须知 Beta 防火墙 ==================== -->
