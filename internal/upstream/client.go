@@ -7,8 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
+	"math"
 	"net"
 	"net/http"
+	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/whtsky/copilot2api/internal/copilot"
@@ -76,8 +81,26 @@ const (
 	defaultNonStreamTimeout = 5 * time.Minute
 	maxErrBody              = 1 << 20  // 1MB for error bodies
 	maxRespBody             = 50 << 20 // 50MB for response bodies
-	MaxRequestBody          = 10 << 20 // 10MB for incoming request bodies
+	MaxRequestBody          = 32 << 20 // 32MiB default incoming request body limit (matches Copilot upstream ceiling)
+	MaxRequestBodyEnvVar    = "COPILOT2API_MAX_REQUEST_BODY_MB"
 )
+
+// MaxRequestBodyBytes returns the incoming request body size limit in bytes,
+// reading COPILOT2API_MAX_REQUEST_BODY_MB (positive integer MiB) and falling
+// back to MaxRequestBody when unset or invalid.
+func MaxRequestBodyBytes() int64 {
+	v := strings.TrimSpace(os.Getenv(MaxRequestBodyEnvVar))
+	if v == "" {
+		return MaxRequestBody
+	}
+	mb, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || mb <= 0 || mb > math.MaxInt64>>20 {
+		slog.Warn("invalid "+MaxRequestBodyEnvVar+", using default",
+			"value", v, "default_mb", MaxRequestBody>>20)
+		return MaxRequestBody
+	}
+	return mb << 20
+}
 
 // Do executes a request against the upstream Copilot API.
 //

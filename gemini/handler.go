@@ -21,12 +21,24 @@ import (
 )
 
 type Handler struct {
-	upstream *upstream.Client
-	models   *models.Cache
+	upstream       *upstream.Client
+	models         *models.Cache
+	maxRequestBody int64
 }
 
 func NewHandler(authClient upstream.TokenProvider, transport *http.Transport, mc *models.Cache) *Handler {
-	return &Handler{upstream: upstream.NewClient(authClient, transport), models: mc}
+	return &Handler{
+		upstream:       upstream.NewClient(authClient, transport),
+		models:         mc,
+		maxRequestBody: upstream.MaxRequestBodyBytes(),
+	}
+}
+
+func (h *Handler) requestBodyLimit() int64 {
+	if h.maxRequestBody > 0 {
+		return h.maxRequestBody
+	}
+	return upstream.MaxRequestBodyBytes()
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +96,7 @@ func (h *Handler) handleGenerateContent(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, upstream.MaxRequestBody)
+	r.Body = http.MaxBytesReader(w, r.Body, h.requestBodyLimit())
 	bodyBytes, err := io.ReadAll(r.Body)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", fmt.Sprintf("Invalid request body: %v", err))
@@ -210,7 +222,7 @@ func (h *Handler) handleStreamingGenerateContent(w http.ResponseWriter, r *http.
 }
 
 func (h *Handler) handleCountTokens(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, upstream.MaxRequestBody)
+	r.Body = http.MaxBytesReader(w, r.Body, h.requestBodyLimit())
 	bodyBytes, err := io.ReadAll(r.Body)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", fmt.Sprintf("Invalid request body: %v", err))

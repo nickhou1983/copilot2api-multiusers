@@ -84,6 +84,7 @@ type Handler struct {
 	// maxUpstreamIdle aborts a native /v1/messages stream once the upstream has
 	// been silent for this long. Zero disables the ceiling.
 	maxUpstreamIdle time.Duration
+	maxRequestBody  int64
 }
 
 // NewHandler creates a new Anthropic handler.
@@ -94,7 +95,15 @@ func NewHandler(authClient upstream.TokenProvider, transport *http.Transport, mc
 		models:            mc,
 		keepAliveInterval: keepAliveIntervalFromEnv(),
 		maxUpstreamIdle:   maxUpstreamIdleFromEnv(),
+		maxRequestBody:    upstream.MaxRequestBodyBytes(),
 	}
+}
+
+func (h *Handler) requestBodyLimit() int64 {
+	if h.maxRequestBody > 0 {
+		return h.maxRequestBody
+	}
+	return upstream.MaxRequestBodyBytes()
 }
 
 // ServeHTTP handles /v1/messages requests
@@ -114,7 +123,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, upstream.MaxRequestBody) // 10MB limit
+	r.Body = http.MaxBytesReader(w, r.Body, h.requestBodyLimit())
 	reqBody, err := io.ReadAll(r.Body)
 	if err != nil {
 		WriteAnthropicError(w, http.StatusBadRequest, AnthropicErrorTypeInvalidRequest, fmt.Sprintf("Invalid request body: %v", err))
@@ -971,7 +980,7 @@ func (h *Handler) handleCountTokens(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, upstream.MaxRequestBody)
+	r.Body = http.MaxBytesReader(w, r.Body, h.requestBodyLimit())
 	reqBody, err := io.ReadAll(r.Body)
 	if err != nil {
 		WriteAnthropicError(w, http.StatusBadRequest, AnthropicErrorTypeInvalidRequest, fmt.Sprintf("Invalid request body: %v", err))

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Copilot2API 文档导航：访问指南、Direct 模式请求头、GPT-6 实测、流式 item_id 稳定化与问题复盘。">
+  <meta name="description" content="Copilot2API 文档导航：访问指南、Direct 模式请求头、GPT-6.3 Astra 与 GPT-6 实测、流式 item_id 稳定化与问题复盘。">
   <title>Copilot2API · 文档导航</title>
   <style>
     :root {
@@ -224,7 +224,7 @@
       <section aria-labelledby="page-title">
         <p class="eyebrow">DOCUMENT LIBRARY</p>
         <h1 id="page-title"><span>Copilot2API</span><span>文档导航</span></h1>
-        <p class="intro">从接入注意事项与请求头参考，到模型实测、协议实现与问题复盘。这里汇集 5 篇 HTML 文档，点击即可阅读。</p>
+        <p class="intro">从接入注意事项与请求头参考，到模型实测、协议实现与问题复盘。这里汇集 6 篇 HTML 文档，点击即可阅读。</p>
         <p class="reading-note">
           <strong>第一次使用？</strong>
           建议先阅读「访问 GitHub 模型注意事项」，再按需要查阅能力报告或排障文档。
@@ -261,8 +261,19 @@
               <div>
                 <span class="category">接入指南</span>
                 <h2>访问 GitHub 模型注意事项</h2>
-                <p class="description">接入前了解身份认证、请求头、模型命名与上游能力边界。</p>
+                <p class="description">身份认证、请求头、模型命名与上游能力边界，附账户并发、出口地域、用量管理与客户端隐私建议。</p>
                 <code class="filename">copilot2api-quick-start.html</code>
+              </div>
+              <span class="arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+          <li>
+            <a class="document" href="gpt63-astra-capability-report.html">
+              <div>
+                <span class="category">专项实测</span>
+                <h2>GPT-6.3 Astra 音视频理解实测</h2>
+                <p class="description">评估原生音频理解 input_audio 与多帧率视频理解 video_read（Server/Client 模式）、真实音视频盲测、32 MiB 传输边界与客户端源码现状。</p>
+                <code class="filename">gpt63-astra-capability-report.html</code>
               </div>
               <span class="arrow" aria-hidden="true">→</span>
             </a>

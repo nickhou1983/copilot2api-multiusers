@@ -123,3 +123,33 @@ func TestDoSessionHeaders(t *testing.T) {
 		}
 	}
 }
+
+func TestMaxRequestBodyBytes(t *testing.T) {
+	if MaxRequestBody != 32<<20 {
+		t.Fatalf("MaxRequestBody = %d, want %d", MaxRequestBody, 32<<20)
+	}
+
+	cases := []struct {
+		name string
+		env  string
+		want int64
+	}{
+		{"unset", "", 32 << 20},
+		{"whitespace", "   ", 32 << 20},
+		{"valid_1mb", "1", 1 << 20},
+		{"valid_64mb", "64", 64 << 20},
+		{"zero_invalid", "0", 32 << 20},
+		{"negative_invalid", "-10", 32 << 20},
+		{"non_numeric", "abc", 32 << 20},
+		{"overflow", "9223372036854775807", 32 << 20},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(MaxRequestBodyEnvVar, tc.env)
+			if got := MaxRequestBodyBytes(); got != tc.want {
+				t.Fatalf("MaxRequestBodyBytes() with %q = %d, want %d", tc.env, got, tc.want)
+			}
+		})
+	}
+}

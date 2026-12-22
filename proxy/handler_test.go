@@ -438,3 +438,40 @@ func TestHandlePassthrough_StreamingNetworkFailure_Returns502(t *testing.T) {
 		t.Fatalf("expected error type %q, got %q", OpenAIErrorTypeServerError, errResp.Error.Type)
 	}
 }
+
+func TestHandlePassthrough_RequestBodyLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"id":"resp_ok","status":"completed","output":[]}`)
+	}))
+	defer server.Close()
+
+	t.Run("accepts >10MiB payload under 32MiB default", func(t *testing.T) {
+		t.Setenv(upstream.MaxRequestBodyEnvVar, "")
+		h := NewHandler(nil, nil, nil)
+		h.upstream = upstream.NewClient(&stubTokenProvider{baseURL: server.URL}, nil)
+
+		payload := `{"model":"gpt-6.3-astra","input":"` + strings.Repeat("a", 11<<20) + `"}`
+		req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(payload))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("enforces COPILOT2API_MAX_REQUEST_BODY_MB override with 413", func(t *testing.T) {
+		t.Setenv(upstream.MaxRequestBodyEnvVar, "1")
+		h := NewHandler(nil, nil, nil)
+		h.upstream = upstream.NewClient(&stubTokenProvider{baseURL: server.URL}, nil)
+
+		oversized := `{"model":"gpt-6.3-astra","input":"` + strings.Repeat("a", (1<<20)+64) + `"}`
+		req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(oversized))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("status = %d, want 413; body: %s", rec.Code, rec.Body.String())
+		}
+	})
+}

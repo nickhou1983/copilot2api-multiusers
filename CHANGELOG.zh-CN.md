@@ -6,6 +6,7 @@
 
 ### 新特性
 
+- 将所有 OpenAI（`/v1/responses`、`/v1/chat/completions`、`/v1/embeddings`）、Anthropic（`/v1/messages`、`/v1/messages/count_tokens`）和 Gemini 端点的默认入站请求体大小上限从 `10 MiB` 提高至 `32 MiB`（对齐 GitHub Copilot 上游网关实测上限），避免无状态多轮 `/v1/responses` 会话及内联 Base64 图像、PDF、音频过早触发 `413 Request body too large`。支持通过环境变量 `COPILOT2API_MAX_REQUEST_BODY_MB`（正整数，单位 MiB）覆盖。
 - OpenAI、Anthropic（含 Token 计数）和 Gemini 推理请求向 Copilot 透传客户端的 `X-Interaction-Id`、`x-session-affinity`、`X-Session-Id` 头值，覆盖流式、非流式及协议转换路径，两种认证模式均支持。缺失的头不自动生成；其他请求头策略及按 API Key 选择账号的逻辑保持不变。
 - 原生 `/v1/messages` 流式响应在长推理静默期保持连接存活:当上游持续 `COPILOT2API_SSE_KEEPALIVE_SECONDS` 秒(默认 `15`,设为 `0` 关闭)不发送任何字节时,代理会注入 Anthropic `ping` 事件(`event: ping` / `data: {"type": "ping"}`),避免空闲 SSE 连接被 NAT、CDN、网关或负载均衡器驱逐。ping 只会在 SSE 事件边界注入,因此剔除 ping 后转发的流与上游逐字节一致;符合规范的 Anthropic 客户端会直接丢弃 ping,不会影响消息累加。
 - 为原生 `/v1/messages` 流式响应增加上游静默上限：当上游持续 `COPILOT2API_SSE_MAX_IDLE_SECONDS` 秒（默认 `600`，设为 `0` 关闭）不发送任何字节时，以终止性的 Anthropic `error` 事件中止该流，而非让保活 ping 无限维持连接。上游卡死时可及时释放客户端与上游连接；无论保活是否开启，该上限均生效。
@@ -42,6 +43,9 @@
 
 ### 文档
 
+- 新增 `docs/gpt63-astra-capability-report.html`（TD-2624，12 页 16:9 HTML 音视频理解专项实测报告）并更新 `docs/index.html` 文档导航：对比 OpenAI 原生与 GitHub Copilot `gpt-6.3-astra` 的音频理解（`input_audio`）和视频理解（`video_read`）能力边界，核验 6 种内联音频格式与 1,200 input tok/分钟计费倍率，收录两则真实 `.m4a` 音频盲测（前景键鼠噪音下的游戏剧情溯源与 48kHz 键盘敲击声学边界）及 `21 MiB` `1080p@60fps` 动画的 `video_read` Server / Client 双模式 6 轮变速抽帧实录（总包体 `2.81 MiB`，缓存命中率 `95.8%`），并梳理 `/files` 404 探测、字节级 `32 MiB` 请求体硬上限、`uploads.github.com` 图床音视频白名单拦截、WebSocket 增量续传与 VS Code / Copilot App 客户端源码现状。
+- 为接入指南新增运行注意事项附录，说明账户并发、会话头保留、企业出口地域要求、每账户用量管理及 Claude Code 类客户端的遥测与隐私注意事项；引用官方数据使用文档，区分运维建议与未经证实的风控说法，并更新导航摘要。
+- 在接入指南的请求头画像页补充 `X-Interaction-Id`、`x-session-affinity`、`X-Session-Id` 的共同透传规则，明确 Direct 与 Exchange 均适用，且不参与代理内部的账号选择。
 - 新增 `docs/direct-mode-request-headers.html`，仅说明 Direct 模式下 OpenCode 经 Copilot2API 调用 GPT、Anthropic、Gemini 的固定请求头、会话头透传、原生 Anthropic beta 及协议路由差异，并更新文档导航入口。说明 OpenCode 画像版本固定在源码中，需定期核对兼容性、更新源码及文档，并重新构建部署后生效。
 - 新增 `docs/index.html` 响应式文档导航页，统一链接接入注意事项、GPT-6 实测、流式 `item_id` 稳定化与问题复盘 4 篇 HTML 文档；通用 Copilot 模型能力报告不再显示在导航中，但保留原访问地址。导航页支持本地直接打开或作为 GitHub Pages 首页，中英文 README 提供在线站点与本地入口。
 - 新增 `docs/gpt6-capability-report.html`（已同步发布至 GitHub Pages `gpt6-capability-report.html`）—— 12 页 16:9 HTML 能力实测报告（TD-2623 工程档案风格），针对 GitHub Copilot 上游开放的 3 款 GPT-6 系列模型（`gpt-6-luna`、`gpt-6-sol`、`gpt-6.1-sol`），按直连上游（`https://api.githubcopilot.com`）与经 Copilot2API 代理（`http://127.0.0.1:7777`）开展 7 大维度、38 项用例、237 次真实 API 调用对比：涵盖模型基线规格（1M~1.05M 上下文、128K 输出、仅开放 `/responses` 端点）、流式 `item_id` 稳定化（直连单槽轮换 9~16 个 ID → 代理锁定为 1 个 ID）、推理档位分叉（`luna`/`sol` 支持 `none..max` 6 档且仅在 `none` 下允许 `temperature`，`6.1-sol` 强制推理 5 档）、明文思维链摘要差异（`luna`/`6.1-sol` 返回可读 `summary_text`，`sol` 仅返回 `encrypted_content` 密文）、服务端托管工具实测（`web_search_preview` 联网搜索、`apply_patch`、`shell` 与 `custom` 原生可用，`code_interpreter`/`file_search`/`computer_use_preview`/`image_generation` 400 拦截）、多模态 Base64 图像与 PDF（`input_file`）解析、99.9% 自动前缀缓存命中率（`3,064 / 3,067` tokens）以及 `/v1/chat/completions` 与 `/v1/messages` 到 `/responses` 的跨端点智能路由表现。

@@ -305,6 +305,7 @@ message = client.messages.create(
 | `COPILOT2API_ADMIN_TOKEN` | 若设置，`/admin/` 界面将要求此 Token（`X-Admin-Token` 请求头或 `?admin_token=`） | _（未设置，无鉴权）_ |
 | `COPILOT2API_SSE_KEEPALIVE_SECONDS` | 原生 `/v1/messages` 流式响应的空闲保活间隔（秒），超过该时长未收到上游字节时注入 `ping` 事件，避免长推理静默期被 NAT、CDN 或负载均衡器切断。设为 `0` 关闭 | `15` |
 | `COPILOT2API_SSE_MAX_IDLE_SECONDS` | 原生 `/v1/messages` 流式响应的上游静默上限（秒），超过该时长仍未收到上游字节时以 `error` 事件中止流，避免保活 `ping` 无限维持已卡死的上游连接。设为 `0` 关闭 | `600` |
+| `COPILOT2API_MAX_REQUEST_BODY_MB` | OpenAI、Anthropic 与 Gemini 各端点的入站请求体大小上限（单位 MiB，对齐 GitHub Copilot 上游实测 32 MiB 限制） | `32` |
 | `COPILOT2API_DEBUG` | 开启调试日志（`true`/`false`、`1`/`0`） | `false` |
 
 命令行参数优先级高于环境变量。

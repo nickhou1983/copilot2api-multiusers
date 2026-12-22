@@ -18,19 +18,28 @@ import (
 )
 
 type Handler struct {
-	upstream    *upstream.Client
-	authClient  *auth.Client
-	modelsCache *models.Cache
+	upstream       *upstream.Client
+	authClient     *auth.Client
+	modelsCache    *models.Cache
+	maxRequestBody int64
 }
 
 // NewHandler creates a new proxy handler.
 // The transport is used for upstream HTTP requests (pass nil to create a new one).
 func NewHandler(authClient *auth.Client, transport *http.Transport, mc *models.Cache) *Handler {
 	return &Handler{
-		upstream:    upstream.NewClient(authClient, transport),
-		authClient:  authClient,
-		modelsCache: mc,
+		upstream:       upstream.NewClient(authClient, transport),
+		authClient:     authClient,
+		modelsCache:    mc,
+		maxRequestBody: upstream.MaxRequestBodyBytes(),
 	}
+}
+
+func (h *Handler) requestBodyLimit() int64 {
+	if h.maxRequestBody > 0 {
+		return h.maxRequestBody
+	}
+	return upstream.MaxRequestBodyBytes()
 }
 
 // ServeHTTP handles all proxy requests
@@ -85,13 +94,14 @@ func (h *Handler) handlePassthrough(w http.ResponseWriter, r *http.Request, endp
 	// Check body size before processing — reject oversized payloads with 413
 	var bodyBytes []byte
 	if r.Body != nil {
+		limit := h.requestBodyLimit()
 		var err error
-		bodyBytes, err = io.ReadAll(io.LimitReader(r.Body, upstream.MaxRequestBody+1))
+		bodyBytes, err = io.ReadAll(io.LimitReader(r.Body, limit+1))
 		if err != nil {
 			WriteOpenAIError(w, http.StatusBadRequest, OpenAIErrorTypeInvalidRequest, "Failed to read request body")
 			return
 		}
-		if len(bodyBytes) > upstream.MaxRequestBody {
+		if int64(len(bodyBytes)) > limit {
 			WriteOpenAIError(w, http.StatusRequestEntityTooLarge, OpenAIErrorTypeInvalidRequest, "Request body too large")
 			return
 		}
@@ -383,7 +393,7 @@ func (h *Handler) HandleUsage(w http.ResponseWriter, r *http.Request) {
 
 // handleEmbeddings normalizes input to array format before proxying
 func (h *Handler) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, upstream.MaxRequestBody) // 10MB limit
+	r.Body = http.MaxBytesReader(w, r.Body, h.requestBodyLimit())
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		WriteOpenAIError(w, http.StatusBadRequest, OpenAIErrorTypeInvalidRequest, "Failed to read request body")
