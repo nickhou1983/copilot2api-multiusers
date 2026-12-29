@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="GitHub Copilot 的 Gemini 实测报告。对照 Google 原生 API、Copilot Direct 与 Copilot2API，查看 Neon、Carbon、Helium、Hydrogen 的模型规格和 30 次请求记录。">
+<title>Gemini 模型能力与多模态实测 · Copilot2API</title>
+<style>
+  :root {
+    --paper:#f6f4eb; --ink:#1c1c19; --soft:#58584e; --line:#c9c8ba; --wash:#ebe9de;
+    --accent:#c73e0d; --signal:#ec5420; --good:#116344; --bad:#a32b23; --warn:#825308;
+    --display:"Helvetica Neue","Arial","PingFang SC","Microsoft YaHei",sans-serif;
+    --mono:"SFMono-Regular","Menlo","Consolas",monospace;
+  }
+  * { box-sizing:border-box }
+  html { scroll-padding-top:76px }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.7 var(--display); -webkit-font-smoothing:antialiased }
+  a { color:inherit; text-underline-offset:4px; text-decoration-color:var(--line) }
+  a:hover { color:var(--accent); text-decoration-color:currentColor }
+  button,select { color:inherit; background:transparent; font:inherit; cursor:pointer }
+  :focus-visible { outline:3px solid #2765ca; outline-offset:3px }
+  h1,h2,h3,p,figure,ul,ol,pre { margin:0 }
+  h1,h2,h3 { line-height:1.23; text-wrap:balance }
+  h2 { font-size:clamp(25px,2.4vw,34px); letter-spacing:-.035em }
+  h3 { font-size:19px; letter-spacing:-.02em }
+  code,.mono,pre { font-family:var(--mono) }
+  code { font-size:.91em; overflow-wrap:anywhere }
+  p code,li code { background:#22210b0a; padding:.09em .23em; border-radius:3px }
+  .wrap { width:min(1220px,91%); margin:auto }
+  .flex { display:flex; align-items:center; justify-content:space-between; gap:16px }
+  .label { font:600 12px/1.55 var(--mono); letter-spacing:.07em; color:var(--soft) }
+  .orange { color:var(--accent) }
+  .small { color:var(--soft); font-size:14px }
+  .mast { padding:22px 0 18px; border-bottom:2px solid }
+  .mast a,.back { text-decoration:none }
+  .brand { display:inline-flex; align-items:center; gap:10px; font-size:19px; font-weight:750; letter-spacing:-.045em }
+  .brand svg { color:var(--signal) }
+  .mast .label { font-weight:500; letter-spacing:.03em }
+  .back { display:inline-flex; align-items:center; gap:7px; font-size:14px; font-weight:550 }
+  .hero { display:grid; grid-template-columns:1.03fr 1fr; align-items:center; gap:6%; padding:clamp(38px,5.4vw,76px) 0 }
+  .kicker { display:flex; align-items:center; gap:10px }
+  .kicker::before { content:""; width:24px; height:3px; background:var(--signal) }
+  h1 { font-size:clamp(27px,3.3vw,47px); letter-spacing:-.055em; margin:17px 0 20px; font-weight:800 }
+  .word { display:flex; align-items:flex-start; font-size:clamp(66px,7.6vw,106px); line-height:1; letter-spacing:-.078em; font-weight:770; margin:0 0 10px -.035em }
+  .word svg { width:.42em; height:.42em; margin:.07em 0 0 .13em; color:var(--signal) }
+  .lede { max-width:33em; color:#47473d; font-size:clamp(16px,1.3vw,18px); line-height:1.8; text-wrap:pretty }
+  .sample { position:relative; min-width:0 }
+  .sample svg { display:block; width:100%; height:auto; font-family:var(--mono) }
+  .sample figcaption { padding-top:12px; font-size:13px; color:var(--soft) }
+  .sample figcaption b { font-weight:600; color:var(--good) }
+  .toc { position:sticky; z-index:5; top:0; border-top:2px solid var(--ink); border-bottom:1px solid var(--line); background:var(--paper); display:flex; align-items:center; gap:clamp(16px,3vw,47px); overflow:auto; scrollbar-width:thin }
+  .toc a { display:inline-flex; align-items:baseline; text-decoration:none; gap:8px; font-size:15px; font-weight:600; padding:15px 0 13px; border-bottom:3px solid transparent; white-space:nowrap }
+  .toc a span { color:var(--accent); font:12px var(--mono) }
+  .toc a[aria-current] { border-color:var(--signal) }
+  .print { margin-left:auto; white-space:nowrap; border:0; display:flex; align-items:center; gap:7px; padding:8px 4px; color:var(--soft); font-size:14px }
+  .print:hover { color:var(--accent) }
+  section { padding:50px 0 54px; border-bottom:1.5px solid var(--ink) }
+  .section-head { display:flex; align-items:baseline; justify-content:space-between; gap:15px; margin-bottom:22px; flex-wrap:wrap }
+  .section-head h2 { display:flex; align-items:baseline; gap:15px }
+  .number { color:var(--accent); font:500 .72em/1 var(--mono); letter-spacing:-.06em }
+  .section-intro { margin:-6px 0 24px; color:var(--soft); max-width:65em }
+  .scroll { overflow:auto; border-top:1px solid var(--ink); scrollbar-width:thin }
+  table { border-spacing:0; border-collapse:separate; width:100%; font-size:15px; line-height:1.55; font-variant-numeric:tabular-nums }
+  td,th { text-align:left; padding:13px 14px; border-bottom:1px solid var(--line); vertical-align:middle }
+  th { font-weight:600 }
+  thead th { font-size:13px; background:var(--wash); color:#4a493e; white-space:nowrap }
+  tbody tr:hover { background:#eae6d773 }
+  .matrix { min-width:880px }
+  .matrix th:first-child { width:18%; min-width:165px }
+  .matrix td:not(:last-child),.matrix thead th:not(:first-child):not(:last-child) { width:11%; white-space:nowrap; text-align:center }
+  .matrix td:last-child { font-size:14px; color:var(--soft) }
+  .yes,.no,.miss,.warn { font-size:14px; font-weight:550; white-space:nowrap }
+  .yes { color:var(--good) }
+  .no { color:var(--bad) }
+  .warn { color:var(--warn) }
+  .miss { color:#69695e; font-weight:400 }
+  .yes::before,.no::before,.miss::before,.warn::before { display:inline-block; margin-right:5px; font:bold 15px/1 var(--mono) }
+  .yes::before { content:"✓" } .no::before { content:"×" }
+  .warn::before { content:"!" } .miss::before { content:"–" }
+  .footnote { margin-top:15px; color:var(--soft); font-size:14px }
+  .footnote strong { color:var(--ink) }
+  .callout { border-left:3px solid var(--signal); padding:4px 0 4px 18px; margin-top:25px }
+  .callout p { color:var(--soft); font-size:15px; margin-top:6px }
+  .callout strong { color:var(--ink) }
+  .lab { display:grid; grid-template-columns: minmax(0,.87fr) minmax(0,1.13fr); border:1px solid var(--line); background:#fbfaf5 }
+  .lab figure { display:flex; flex-direction:column; padding:clamp(18px,2.7vw,34px); justify-content:space-between; gap:16px }
+  .lab figure svg { width:min(270px,80%); margin:auto; display:block }
+  .lab figure figcaption { font-size:14px; color:var(--soft) }
+  .lab figure figcaption code { color:var(--ink); font-weight:600 }
+  .lab-body { background:#242724; color:#f9f8ed; padding:24px 28px; min-width:0 }
+  .modes { display:flex; gap:24px; border-bottom:1px solid #505451; margin-bottom:18px; overflow:auto }
+  .modes button { padding:5px 0 12px; border:0; color:#c7cabe; font:500 14px var(--mono); border-bottom:3px solid transparent }
+  .modes button[aria-pressed="true"] { border-color:#ff8351; color:#fff }
+  .modes button:focus-visible { outline-offset:-2px; outline-color:#fff }
+  pre { font-size:13px; line-height:1.65; tab-size:2; white-space:pre-wrap; overflow-wrap:anywhere }
+  .lab pre { min-height:134px; color:#efecde }
+  .lab pre b { font-weight:500; color:#aedacb }
+  .lab-body .label { color:#c4cabc; font-size:11px; margin-bottom:10px }
+  .response { padding:14px 0 0; margin-top:16px; border-top:1px solid #505451; display:flex; gap:14px; align-items:baseline; font-size:14px }
+  .response b { font:600 14px var(--mono); white-space:nowrap; color:#95e6b6 }
+  .response.reject b { color:#ffa686 }
+  .response code { word-break:normal }
+  .compare { margin-top:24px; min-width:0 }
+  .compare table { min-width:675px }
+  .compare td,.compare th { padding-block:11px }
+  .compare table:not(.reference) td:nth-child(2) { white-space:nowrap }
+  .compare table:not(.reference) td span::before { display:none }
+  .example + .example { margin-top:20px }
+  .modes:not([hidden]) + div .example { margin-top:0 }
+  .note-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:5%; row-gap:22px; margin:27px 0 0 }
+  .note-grid h3 { font-size:17px; margin-bottom:8px }
+  .note-grid p { font-size:15px; color:var(--soft) }
+  .specs { min-width:880px }
+  .specs th[scope=row] code { display:block; font-weight:400; color:var(--soft); margin-top:3px; font-size:12px }
+  .specs td:nth-child(3),.specs td:nth-child(4),.specs td:nth-child(5) { font:14px var(--mono) }
+  .specs td:last-child { font:13px/1.6 var(--mono); max-width:215px }
+  details { margin-top:18px; border-block:1px solid var(--line) }
+  details+details { margin-top:0; border-top:0 }
+  summary { cursor:pointer; padding:16px 0; font-weight:600; display:flex; align-items:center; gap:14px; list-style:none }
+  summary::-webkit-details-marker { display:none }
+  summary::before { content:"+"; font:22px/1 var(--mono); color:var(--accent) }
+  details[open] summary::before { content:"−" }
+  summary:hover { color:var(--accent) }
+  details>div:last-child { padding:0 0 22px }
+  .reference { min-width:685px; font-size:14px }
+  .reference th[scope=row] { width:17% }
+  .reference td:nth-child(2) { width:46% }
+  .reference td:last-child { color:var(--soft) }
+  .reference code { font-size:.91em }
+  .source { line-height:1.65; font-size:14px; color:var(--soft); margin-top:16px }
+  .source a { color:var(--ink) }
+  .source a:hover { color:var(--accent) }
+  .routes { display:grid; grid-template-columns:1fr 1fr; border-block:1px solid var(--ink); margin-top:20px }
+  .route { padding:24px 25px 26px 0 }
+  .route+.route { padding-left:32px; padding-right:0; border-left:1px solid var(--line) }
+  .route h3 { margin-bottom:14px }
+  .route p { font-size:15px; color:var(--soft); margin-top:15px }
+  .route pre { line-height:1.8; padding:15px 18px; background:var(--wash) }
+  .route b { color:var(--good) }
+  .route+.route b { color:var(--bad) }
+  .log-info { display:grid; grid-template-columns:1.15fr 1fr; gap:7%; align-items:center; margin:0 0 28px }
+  .log-info p { color:var(--soft); font-size:15px }
+  .bar { display:flex; gap:2px; height:13px; margin:9px 0 13px }
+  .bar i { background:var(--bar); flex:var(--n) }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 20px; font:13px var(--mono) }
+  .legend span:before { content:""; display:inline-block; margin-right:7px; height:10px; width:10px; background:var(--bar) }
+  .filters { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:22px 0 14px; font-size:14px }
+  .filters select,.filters button { border:1px solid #aaa99c; border-radius:4px; padding:7px 11px; background:#fcfbf6; min-height:39px }
+  .filters button:hover,.filters select:hover { border-color:var(--ink) }
+  .filters .save { margin-left:auto; background:var(--ink); border-color:var(--ink); color:#fff; padding-inline:16px }
+  .filters .save:disabled { opacity:.5; cursor:default }
+  .log { max-height:485px; border-bottom:1px solid var(--line) }
+  .log table { min-width:910px; font-size:13px }
+  .log thead th { position:sticky; top:0; z-index:1 }
+  .log th,.log td { padding:10px 12px; white-space:nowrap }
+  .log td:last-child { white-space:normal; min-width:215px }
+  .log td:nth-child(5),.log td:nth-child(6) { text-align:right; font-family:var(--mono) }
+  .log td:nth-child(4) { font-family:var(--mono) }
+  .log [data-status="200"] td:nth-child(4) { color:var(--good) }
+  .log [data-status="400"] td:nth-child(4),.log [data-status="404"] td:nth-child(4) { color:var(--bad) }
+  .log [data-pass="0"][data-status="200"] td:last-child { color:var(--warn) }
+  #empty { padding:24px; text-align:center }
+  footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; font-size:14px; padding:26px 0 44px }
+  footer a { text-decoration:none }
+  [hidden] { display:none!important }
+</style>
+<style>
+  @media screen and (max-width:960px) {
+    .wrap { width:93% }
+    .hero { gap:3% }
+    .toc { gap:23px }
+    .toc a { font-size:14px }
+    .toc .print { display:none }
+    .mast .label { font-size:11px }
+    .matrix th:first-child,.specs th:first-child,.reference th:first-child { position:sticky; left:0; background:var(--paper); box-shadow:1px 0 var(--line) }
+    .matrix thead th:first-child,.specs thead th:first-child,.reference thead th:first-child { background:var(--wash) }
+    .lab-body { padding:20px }
+    .modes { gap:16px }
+    .lab pre { font-size:12px }
+    .log-info { gap:4% }
+    .scroll:not(.log)::before { position:sticky; left:0; display:block; width:100%; padding:5px 0; font-size:12px; color:var(--soft) }
+    .scroll:not(.log,.compare)::before { content:"左右滑动查看整表  ↔" }
+  }
+  @media screen and (max-width:740px) {
+    .wrap { width:calc(100% - 36px) }
+    .mast { padding:15px 0 12px }
+    .brand { font-size:17px }
+    .mast .label { display:none }
+    .hero,.lab,.note-grid,.log-info,.routes { grid-template-columns:minmax(0,1fr) }
+    .hero { gap:25px; padding:32px 0 26px }
+    .word { font-size:clamp(62px,15vw,78px) }
+    h1 { font-size:clamp(25px,6.9vw,35px); margin:14px 0 }
+    .lede { font-size:15px; max-width:none }
+    .sample { width:min(100%,480px); margin:auto }
+    .sample figcaption { font-size:12px; padding-top:8px; gap:8px }
+    .toc { gap:0; justify-content:space-between; scrollbar-width:none }
+    .toc a { padding:13px 0 10px; font-size:13px }
+    .toc a span { display:none }
+    .label { font-size:11px }
+    section { padding:34px 0 }
+    .section-head { gap:9px; margin-bottom:16px }
+    .section-head h2 { gap:10px }
+    .section-intro { margin-top:0; font-size:15px }
+    td,th { padding:11px 10px; font-size:13px }
+    .matrix { min-width:735px }
+    .scroll.compare::before { content:"左右滑动查看整表  ↔" }
+    .matrix th:first-child { min-width:119px; width:119px }
+    .matrix td:last-child { font-size:13px }
+    .matrix .yes,.matrix .no,.matrix .miss,.matrix .warn { font-size:13px }
+    .lab figure { gap:8px }
+    .lab figure svg { width:180px }
+    .lab-body { padding:15px }
+    .modes { gap:20px }
+    .modes button { font-size:12px }
+    .lab pre { min-height:125px }
+    .response { flex-wrap:wrap; gap:6px 14px }
+    .route,.route+.route { padding:20px 0; border-left:0 }
+    .route+.route { border-top:1px solid var(--line) }
+    .route pre { font-size:12px; padding:13px }
+    .log-info { gap:20px }
+    .log { max-height:65vh }
+    .filters { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+    .filters select { width:100%; min-width:0; font-size:14px; padding-inline:6px }
+    .filters .save { padding-inline:6px; width:100% }
+    .log table,.log tbody { display:block; min-width:0 }
+    .log thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    .log tbody tr { display:grid; grid-template-columns:max-content minmax(0,1fr) max-content max-content; align-items:baseline; border-bottom:1px solid var(--line); gap:4px 8px; padding:12px 0 }
+    .log tbody th,.log tbody td { min-width:0; border:none; padding:0; text-align:left }
+    .log tbody th,.log td:nth-child(5),.log td:nth-child(6) { font:11px var(--mono); color:var(--soft) }
+    .log td:nth-child(2) { font-weight:bold }
+    .log td:nth-child(3) { grid-column:1 / 4; grid-row:2; white-space:normal; overflow-wrap:anywhere }
+    .log td:nth-child(4) { grid-column:4; grid-row:2; text-align:right }
+    .log td:nth-child(4)::before { content:"HTTP " }
+    .log td:nth-child(5)::after { content:" ms" }
+    .log td:nth-child(6)::after { content:" tokens" }
+    .log td:last-child { grid-column:1 / -1; color:var(--soft) }
+    .legend { font-size:12px; gap:8px 12px }
+    footer { font-size:13px }
+    summary { font-size:15px }
+  }
+  @media screen and (max-width:370px) {
+    .toc a { font-size:12px }
+    .section-head .label { letter-spacing:0; font-size:10px }
+    .modes { gap:12px }
+    .sample figcaption { flex-wrap:wrap }
+  }
+  @media print {
+    @page { margin:14mm 13mm }
+    body { background:white; color:black; font-size:10pt; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+    .wrap { width:100% }
+    .toc,.back,.filters,.modes,footer,#empty { display:none!important }
+    section { padding:22px 0 }
+    .section-head,h2,h3,summary { break-after:avoid }
+    .hero { padding:30px 0 }
+    h1 { font-size:24px }
+    .word { font-size:58px }
+    .hero,.lab,.routes,.note-grid,.log-info { grid-template-columns:1fr 1fr; gap:20px }
+    .lab { display:block }
+    .lab figure { flex-direction:row; align-items:center }
+    .lab figure svg { max-width:115px }
+    .lab-body { background:#f5f5f3; color:var(--ink); padding:16px }
+    .lab-body [aria-live] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+    .example + .example { margin-top:0 }
+    .lab-body .label,.lab-body pre,.lab-body pre b,.response b,.response.reject b { color:inherit }
+    .lab-body pre,.lab-body .label,.response code { font-size:8pt }
+    .lab-body pre { min-height:0 }
+    .response { display:block }
+    .response b { display:block; font-size:9pt }
+    .example[hidden],.lab-body .example { display:block!important }
+    .scroll { overflow:visible; max-height:none }
+    table,.matrix,.reference,.specs,.log table,.compare table { min-width:0; width:100% }
+    tr,pre,figure,.lab,.callout,.route { break-inside:avoid }
+    td,th,.log td,.log th,.matrix td:last-child,.specs td:nth-child(n),.specs th[scope=row] code,thead th,.yes,.no,.miss,.warn { font-size:8.5pt; white-space:normal; padding:6px 4px; min-width:0; overflow-wrap:anywhere }
+    .matrix th:first-child,.log td:last-child { min-width:0 }
+    .log thead th,th { position:static!important }
+    .log tr[hidden] { display:table-row!important }
+    #inputs,#models,#models details:first-of-type,#routes,#log { break-before:page }
+    #models details:first-of-type { margin-top:0 }
+    #models details .note-grid { margin-top:10px; padding-bottom:12px; row-gap:14px }
+    #models details p,#models .source { font-size:9pt }
+    #models details summary { padding:10px 0 }
+    #models details .compare { margin-top:12px }
+    #models .reference td,#models .reference th { padding:7px 4px }
+    #log { padding:0; border:0 }
+    #log .log-info,#log .section-head { margin-bottom:12px }
+    #log .small,#log .log-info p,#log .footnote { font-size:9pt }
+    #log .log { margin-top:12px }
+    #log .log td,#log .log th { padding:3px 4px; font-size:8pt; line-height:1.4 }
+    .compare table:not(.reference) td:nth-child(2) span { white-space:nowrap }
+    .specs th:first-child { width:21% }
+    .specs td:last-child { width:21% }
+    .route pre { font-size:8pt; padding:10px }
+    .lab-body .label { min-height:3.1em }
+    summary::before { display:none }
+    a { text-decoration:none }
+  }
+</style>
+</head>
+<body id="top">
+<div class="wrap">
+  <header class="mast flex">
+    <a class="brand" href="index.html">
+      <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden="true"><path fill="currentColor" d="M0 21 7 1h6L6 21zm9 0 7-20h6l-7 20zm9 0 7-20h5l-7 20z"/></svg>
+      Copilot2API
+    </a>
+    <span class="label">技术报告 &nbsp; / &nbsp; GEMINI &nbsp; / &nbsp; 2026.12.29</span>
+    <a class="back" href="index.html"><span aria-hidden="true">←</span> 文档导航</a>
+  </header>
+  <main>
+    <div class="hero">
+      <div>
+        <p class="label orange kicker">GITHUB COPILOT &nbsp; / &nbsp; DIRECT</p>
+        <h1><span class="word">Gemini<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 0Q26.5 21.5 48 24Q26.5 26.5 24 48Q21.5 26.5 0 24Q21.5 21.5 24 0Z"/></svg></span>模型能力与多模态实测</h1>
+        <p class="lede">Neon 和 Carbon 都能通过 <code>image_url</code> 读图。改用 Google 原生的 <code>inlineData</code> 或 <code>fileData</code> 传同一张图，Copilot 网关会拒绝请求。</p>
+      </div>
+      <figure class="sample">
+        <svg viewBox="0 0 600 300" role="img" aria-label="基础视觉样本示意图。500 × 160 像素的白底图片，从左到右分别是蓝色正方形、红色圆形和绿色三角形。">
+          <defs>
+            <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M20 0H0V20" stroke="#cfcebf" stroke-width="1" fill="none"/>
+            </pattern>
+            <pattern id="ticks" width="20" height="12" patternUnits="userSpaceOnUse">
+              <path d="M0 0v12m10-5v5" stroke="#8f8d7b" stroke-width="1"/>
+            </pattern>
+            <path id="reg" d="M-10 0H10M0-10V10" fill="none" stroke="#c53e0c" stroke-width="1.6"/>
+          </defs>
+          <path d="M0 0H600V300H0Z" fill="#edeade"/>
+          <path d="M0 0H600V300H0Z" fill="url(#grid)"/>
+          <rect x=".5" y=".5" width="599" height="299" stroke="#c3c0ae" fill="none"/>
+          <g fill="#5d5b50" font-size="13" letter-spacing="1">
+            <text x="22" y="28">FIG. 01</text>
+            <text x="578" y="28" text-anchor="end">PNG / 500 × 160 PX</text>
+          </g>
+          <path d="M50 46H550V58H50Z" fill="url(#ticks)" transform="translate(0 2)"/>
+          <path d="M50 60H550" stroke="#8f8d7b"/>
+          <g transform="translate(50 74)">
+            <rect width="500" height="160" fill="#fff" stroke="#bdbcae"/>
+            <rect x="24" y="20" width="120" height="120" fill="#2456e8"/>
+            <circle cx="250" cy="80" r="60" fill="#f5241f"/>
+            <path fill="#16a14b" d="M356 140 416 20 476 140Z"/>
+            <use href="#reg"/><use href="#reg" x="500"/><use href="#reg" y="160"/><use href="#reg" x="500" y="160"/>
+          </g>
+          <path d="M134 235v15m166-15v15m166-15v15" stroke="#888575"/>
+          <g text-anchor="middle" font-size="14" fill="#3c3a30">
+            <text x="134" y="272">01 · Blue square</text>
+            <text x="300" y="272">02 · Red circle</text>
+            <text x="466" y="272">03 · Green triangle</text>
+          </g>
+        </svg>
+        <figcaption class="flex"><span>图 1　合成图形识别样本示意</span><b>3 款受测模型均识别正确</b></figcaption>
+      </figure>
+    </div>
+
+    <nav class="toc" aria-label="报告目录">
+      <a href="#matrix"><span>01</span>实测矩阵</a>
+      <a href="#inputs"><span>02</span>图片传输</a>
+      <a href="#models"><span>03</span>模型规格</a>
+      <a href="#routes"><span>04</span>代理接入</a>
+      <a href="#log"><span>05</span>请求明细</a>
+      <button class="print" type="button" hidden><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 6V2h10v4M5 14H2V6h16v8h-3M5 11h10v7H5zm9-2.5h1.5"/></svg>打印报告</button>
+    </nav>
+
+    <section id="matrix" aria-labelledby="matrix-h">
+      <div class="section-head">
+        <h2 id="matrix-h"><span class="number">01</span>实测矩阵</h2>
+        <span class="label">2026.12.29 &nbsp; / &nbsp; 4 款模型 · 3 轮 · 30 次请求</span>
+      </div>
+      <div class="scroll" role="region" tabindex="0" aria-label="四款模型的测试结果，窄屏可横向滚动">
+        <table class="matrix">
+          <thead><tr><th scope="col">测试项</th><th scope="col">Neon</th><th scope="col">Carbon</th><th scope="col">Helium</th><th scope="col">Hydrogen</th><th scope="col">判定依据</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">流式文本</th><td><span class="yes">通过*</span></td><td><span class="yes">通过</span></td><td><span class="yes">通过</span></td><td><span class="yes">通过</span></td><td>均收到完整数字序列和 SSE 结束标记。</td></tr>
+            <tr><th scope="row">PNG 图形识别</th><td><span class="yes">通过</span></td><td><span class="yes">通过</span></td><td><span class="yes">通过</span></td><td><span class="miss">未测</span></td><td>颜色、形状及从左到右的顺序均正确。</td></tr>
+            <tr><th scope="row">并行函数调用</th><td><span class="yes">通过</span></td><td><span class="yes">通过</span></td><td><span class="yes">通过</span></td><td><span class="miss">未测</span></td><td>一轮返回 P49 和 R72 两条指令，未实际执行工具。</td></tr>
+            <tr><th scope="row">严格 JSON Schema</th><td><span class="warn">未生效</span></td><td><span class="warn">未生效</span></td><td><span class="warn">未生效</span></td><td><span class="miss">未测</span></td><td>HTTP 200，均缺少必填字段。</td></tr>
+            <tr><th scope="row">PDF · <code>file</code></th><td><span class="no">400</span></td><td><span class="no">400</span></td><td><span class="no">400</span></td><td><span class="miss">未测</span></td><td>拒绝携带 PDF 的 <code>file.file_data</code> 内容块。</td></tr>
+            <tr><th scope="row">WAV · <code>input_audio</code></th><td><span class="no">400</span></td><td><span class="no">400</span></td><td><span class="no">400</span></td><td><span class="miss">未测</span></td><td>拒绝内联 WAV 格式的合成语音。</td></tr>
+            <tr><th scope="row">原生图片字段</th><td><span class="no">400 / 404</span></td><td><span class="no">400 / 404</span></td><td><span class="miss">未测</span></td><td><span class="miss">未测</span></td><td>两种字段、两条路径，详见<a href="#inputs">同图对照</a>。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="footnote">* Neon 给出了完整答案，但触及首轮 256 token 上限，<code>finish_reason</code> 为 <code>length</code>。Hydrogen 只参与流式文本测试。未测项目不能据此判定为不支持。</p>
+      <div class="callout">
+        <strong>为什么 15 次 HTTP 200，只有 12 次符合功能预期？</strong>
+        <p>严格模式要求输出 <code>{"marker_Q27":"BRONZE_8164"}</code>，字段名和枚举值只出现在 Schema 里。Neon 和 Helium 返回空对象，Carbon 返回用 Markdown 代码块包裹的空对象。三次都未通过校验。业务端仍应验证必填字段和枚举值。</p>
+      </div>
+    </section>
+
+    <section id="inputs" aria-labelledby="inputs-h">
+      <div class="section-head">
+        <h2 id="inputs-h"><span class="number">02</span>同一张图，三种传法</h2>
+        <span class="label">NEON + CARBON &nbsp; / &nbsp; C 轮 · 10 次请求</span>
+      </div>
+      <p class="section-intro">用同一张公开 PNG，要求模型读出大字并数出下方的横条。两款模型在每种传法上的结果一致。下方展示 Copilot <code>/chat/completions</code> 请求里 <code>messages[].content[]</code> 的图片部分，省略了图片字节。</p>
+      <div class="lab">
+        <figure>
+          <span class="label">FIG. 02 &nbsp; / &nbsp; PNG · 样本示意</span>
+          <svg viewBox="0 0 280 156" role="img" aria-label="示意图，单词 Testing 下方有三条横条">
+            <defs>
+              <linearGradient id="ink" x1="0" x2="1" y1="0" y2=".6">
+                <stop stop-color="#183ab6"/><stop offset="1" stop-color="#944ebd"/>
+              </linearGradient>
+            </defs>
+            <g fill="url(#ink)">
+              <text x="140" y="74" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="72" letter-spacing="-4">Testing</text>
+              <path d="M23 98H257V107H23Z"/>
+              <path d="M23 116H257V125H23Z" opacity=".65"/>
+              <path d="M23 134H257V143H23Z" opacity=".35"/>
+            </g>
+          </svg>
+          <figcaption><a href="https://www.w3.org/Graphics/PNG/alphatest.png">W3C 透明度测试原图 ↗</a><br>预期答案为 <code>Testing|3</code>。提示词未给出答案。</figcaption>
+        </figure>
+        <div class="lab-body">
+          <div class="modes" role="group" aria-label="切换图片传输示例" hidden>
+            <button type="button" aria-pressed="true" aria-controls="url-example">image_url</button>
+            <button type="button" aria-pressed="false" aria-controls="inline-example">inlineData</button>
+            <button type="button" aria-pressed="false" aria-controls="file-example">fileData</button>
+          </div>
+          <div aria-live="polite">
+            <div class="example" id="url-example">
+              <p class="label">CHAT COMPLETIONS · 带 MIME 前缀的 DATA URL</p>
+              <pre>{
+  <b>"type"</b>: "image_url",
+  <b>"image_url"</b>: {
+    "url": "data:image/png;base64,&lt;Base64&gt;"
+  }
+}</pre>
+              <div class="response"><b>HTTP 200</b><code>Testing|3</code></div>
+            </div>
+            <div class="example" id="inline-example">
+              <p class="label">GEMINI · MIME 类型与纯 BASE64 分开传递</p>
+              <pre>{
+  <b>"inlineData"</b>: {
+    "mimeType": "image/png",
+    "data": "&lt;Base64&gt;"
+  }
+}</pre>
+              <div class="response reject"><b>HTTP 400</b><code>type has to be either 'image_url' or 'text'</code></div>
+            </div>
+            <div class="example" id="file-example">
+              <p class="label">GEMINI · 通过 HTTPS 地址引用文件</p>
+              <pre>{
+  <b>"fileData"</b>: {
+    "mimeType": "image/png",
+    "fileUri": "https://www.w3.org/Graphics/PNG/alphatest.png"
+  }
+}</pre>
+              <div class="response reject"><b>HTTP 400</b><code>type has to be either 'image_url' or 'text'</code></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scroll compare" role="region" tabindex="0" aria-label="Copilot 两条请求路径的对比">
+        <table>
+          <thead><tr><th scope="col">发往 Copilot 的请求</th><th scope="col">两款模型合计</th><th scope="col">能确认什么</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Chat · <code>image_url</code></th><td><span class="yes">2 × 200</span></td><td>两次都能读出文字并数对横条。图片字节包含在 Data URL 中。</td></tr>
+            <tr><th scope="row">Chat · <code>inlineData</code> / <code>fileData</code></th><td><span class="no">4 × 400</span></td><td>网关拒绝这两种内容块，提示只接受 <code>image_url</code> 或 <code>text</code>。</td></tr>
+            <tr><th scope="row">原生路径 · 两种 Google 字段</th><td><span class="no">4 × 404</span></td><td>按 Google 格式放入 <code>contents[].parts[]</code>，Copilot 上游找不到 <code>/v1beta/models/{model}:generateContent</code>。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="footnote"><strong>适用范围</strong>　C 轮直接访问 Copilot 上游，跳过了本地 Gemini 转换。400 和 404 都不能证明模型读不了图片，也无法判断 <code>image_url</code> 能否抓取远程 HTTPS 链接。这里没有向 Google API 发起请求。</p>
+    </section>
+
+    <section id="models" aria-labelledby="models-h">
+      <div class="section-head">
+        <h2 id="models-h"><span class="number">03</span>模型规格与原生能力</h2>
+        <span class="label">COPILOT &nbsp; / &nbsp; GET /models · 2026.12.29</span>
+      </div>
+      <p class="section-intro">受测账号的 38 条模型记录中有 4 款 Gemini，声明的推理端点均为 <code>/chat/completions</code>。下表的 token 上限和推理档位来自这份清单，适用场景参考 Google 对各模型的定位。</p>
+      <div class="scroll" role="region" tabindex="0" aria-label="Copilot 模型清单，窄屏可横向滚动">
+        <table class="specs">
+          <thead><tr><th scope="col">模型及 ID</th><th scope="col">适用场景</th><th scope="col">最大输入</th><th scope="col">最大输出</th><th scope="col">总窗口</th><th scope="col">推理档位</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://aistudio.google.com/docs/models/gemini-4-neon">Neon</a><code>gemini-4-neon</code></th><td>快速完成多步任务</td><td>983,040</td><td>65,536</td><td>1,048,576</td><td>low / medium / high / xhigh</td></tr>
+            <tr><th scope="row"><a href="https://aistudio.google.com/docs/models/gemini-4-carbon">Carbon</a><code>gemini-4-carbon</code></th><td>复杂工程与深度推理</td><td>936,000</td><td>64,000</td><td>1,000,000</td><td>low / medium / high</td></tr>
+            <tr><th scope="row"><a href="https://aistudio.google.com/docs/models/gemini-helium">Helium</a><code>gemini-helium</code></th><td>批量任务与并行子任务</td><td>983,040</td><td>65,536</td><td>1,048,576</td><td>minimal / low / medium / high / xhigh</td></tr>
+            <tr><th scope="row"><a href="https://aistudio.google.com/docs/models/gemini-4-hydrogen">Hydrogen</a><code>gemini-4-hydrogen</code></th><td>日常编程与通用任务</td><td>983,040</td><td>65,536</td><td>1,048,576</td><td>low / medium / high / xhigh</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="footnote"><strong>可用范围</strong>　按 <a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">GitHub 支持列表</a>，Pro+、Max、Business 和 Enterprise 均列出这四款，Pro 列出 Helium 和 Hydrogen。实际可用性还取决于客户端和组织策略。</p>
+      <div class="note-grid">
+        <div>
+          <h3>原生窗口如何分配？</h3>
+          <p>Google 为四款模型提供 1,048,576 token 的共享窗口，输入、思考和回答共同占用。默认输出上限为 65,536，包含思考。<a href="https://aistudio.google.com/docs/long-decode">长输出</a>需要按协议续写。Copilot 应以表中各自的输入、输出上限为准。</p>
+        </div>
+        <div>
+          <h3>为什么清单里有 PDF，实测却失败？</h3>
+          <p>Copilot 视觉字段列出 JPEG、PNG、WebP、HEIC、HEIF 和 PDF，最多 10 张，每张 3 MiB。但三款受测模型都拒绝了 PDF 的 <code>file</code> 内容块。Helium 把 PDF 放进 <code>image_url</code> 也返回了 400。清单里的 MIME 类型不足以确定可用的传法。</p>
+        </div>
+        <div>
+          <h3>工具和结构化输出能用到哪一步？</h3>
+          <p>Google 文档列出<a href="https://aistudio.google.com/docs/structured-output">结构化输出</a>、函数调用，以及搜索、地图、URL 上下文、文件搜索和代码执行等<a href="https://aistudio.google.com/docs/tools">内置工具</a>。Copilot 清单声明支持流式输出和并行函数调用。实测拿到了两条函数指令，严格 Schema 未生效，Google 内置工具未测。</p>
+        </div>
+        <div>
+          <h3>能否指定缓存时间？</h3>
+          <p>这四款模型在 Google 原生 API 中只支持<a href="https://aistudio.google.com/docs/caching">隐式缓存</a>。<a href="https://docs.github.com/en/copilot/reference/ai-models/model-hosting#google-models">GitHub 托管说明</a>提到使用 Google Durable Caching，加密保存最长 24 小时。该说明没有提供让调用方指定缓存时长的参数。</p>
+        </div>
+      </div>
+      <details>
+        <summary>Google 原生多模态输入格式与限制</summary>
+        <div>
+          <p class="small">四款模型均可理解多种媒体，输出为文本。本表整理自 Google 文档，未用 Copilot 验证视频、Office 或下列全部格式。</p>
+          <div class="scroll compare" role="region" tabindex="0" aria-label="原生格式与限制">
+            <table class="reference">
+              <thead><tr><th scope="col">输入</th><th scope="col">格式及常用 MIME 类型</th><th scope="col">原生限制或处理方式</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">文本</th><td>纯文本、TXT、Markdown、HTML、XML、CSV</td><td>按文本读取。需要保留页面排版时可改用 PDF。</td></tr>
+                <tr><th scope="row"><a href="https://aistudio.google.com/docs/image-understanding">图片</a></th><td><code>image/jpeg</code>、<code>image/png</code>、<code>image/webp</code>、<code>image/heic</code>、<code>image/heif</code></td><td>每次请求最多 3,600 张，同时受请求体和上下文限制。</td></tr>
+                <tr><th scope="row"><a href="https://aistudio.google.com/docs/audio">音频</a></th><td>WAV、MP3、AIFF、AAC、OGG、FLAC、MPEG、M4A、L16、Opus、ALAW、MULAW、WebM。如 <code>audio/wav</code>、<code>audio/mpeg</code>。</td><td>每次提示合计最长 9.5 小时，每秒 32 tokens，还需为其他输入和输出留出空间。</td></tr>
+                <tr><th scope="row"><a href="https://aistudio.google.com/docs/video-understanding">视频</a></th><td>MP4、MPEG、MOV、AVI、FLV、MPG、WebM、WMV、3GPP。MOV 在 generateContent 用 <code>video/quicktime</code>，在 Interactions 用 <code>video/mov</code>。</td><td>低分辨率约 3 小时，高分辨率约 1 小时。Neon 和 Carbon 默认每秒采 1 帧，也可选按需读取或自动模式。</td></tr>
+                <tr><th scope="row"><a href="https://aistudio.google.com/docs/document-processing">PDF</a></th><td><code>application/pdf</code></td><td>单份不超过 50 MB、1,000 页。</td></tr>
+                <tr><th scope="row"><a href="https://aistudio.google.com/docs/document-processing">办公文档</a></th><td>DOC、DOCX、DOTX、XLS、XLSX、PPT、PPTX、ODT、ODS、ODP</td><td>每份最多 50 MB、2,000 页或张幻灯片。每个工作表最多 50,000 个单元格。</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="source">格式和时长取自各行链接的官方指南。不同媒体共同占用上下文，不能将各项上限相加。</p>
+        </div>
+      </details>
+      <details>
+        <summary>Google 原生接口如何传字节或引用文件？</summary>
+        <div class="note-grid">
+          <div>
+            <h3>generateContent</h3>
+            <p>在 <code>contents[].parts[]</code> 中传 <code>inlineData</code>，用 <code>mimeType</code> 描述格式，<code>data</code> 只放纯 Base64。引用文件则传 <code>fileData</code>，用 <code>fileUri</code> 指定地址。可对照<a href="#inputs">图 2 的字段示例</a>。</p>
+          </div>
+          <div>
+            <h3>Interactions</h3>
+            <p>媒体在 <code>input[]</code> 中单独占一项。以图片为例，设置 <code>type</code> 为 <code>image</code>，另传 <code>mime_type</code>。字节写入 <code>data</code>，文件地址写入 <code>uri</code>，二者选一。</p>
+          </div>
+          <div>
+            <h3>内联载荷</h3>
+            <p>Google 的<a href="https://aistudio.google.com/docs/file-input-methods#method-comparison">输入方式对照表</a>已将通用内联上限列为每请求 100 MB，部分音频和图片指南仍写 20 MB。计算大小时要包括编码后的数据和其他字段。</p>
+          </div>
+          <div>
+            <h3>文件引用</h3>
+            <p>Google Files API 通用上限为 2 GB/文件、20 GB/项目，文件保留 48 小时。公开 HTTPS 地址上限为 15 MB/文件。上传 PDF 或办公文档仍要遵守上表中更小的文件限制。</p>
+          </div>
+        </div>
+      </details>
+      <p class="source">参考资料　<a href="https://aistudio.google.com/docs/models">Google 模型目录</a>　·　<a href="https://aistudio.google.com/api-reference/generate-content">generateContent</a>　·　<a href="https://aistudio.google.com/api-reference/interactions-api">Interactions</a>　·　<a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">GitHub 模型与套餐</a></p>
+    </section>
+
+    <section id="routes" aria-labelledby="routes-h">
+      <div class="section-head">
+        <h2 id="routes-h"><span class="number">04</span>通过 Copilot2API 接入</h2>
+        <span class="label">本地代码与模拟验证 &nbsp; / &nbsp; 07e9b10</span>
+      </div>
+      <p class="section-intro">在当前版本中给 Neon 或 Carbon 发图，建议用 Chat Completions 入口，把图片编码成图 2 所示的 Data URL。两个本地入口都可以请求 Gemini 模型，但处理附件的方式不同。</p>
+      <div class="routes">
+        <div class="route">
+          <h3>Chat Completions 入口</h3>
+          <pre>POST /v1/chat/completions
+  → messages[].content[]
+  → <b>保留 image_url 和 text</b>
+  → Copilot /chat/completions</pre>
+          <p>这四款模型都声明支持 Chat。在无需转换协议时，项目原样转发请求体，流式请求可以逐段接收结果。即使请求体含 Google 原生字段，代理也会照发，最终由 Copilot 校验内容类型。</p>
+        </div>
+        <div class="route">
+          <h3>Gemini 兼容入口</h3>
+          <pre>POST /v1beta/models/{model}:generateContent
+  → contents[].parts[]
+  → <b>忽略 inlineData 和 fileData</b>
+  → Copilot /chat/completions</pre>
+          <p>本地模拟中，图片配文字时，上游只收到文字。只传图片且没有其他有效消息时，本地返回 400。因此即使拿到 200，也要检查回答是否与图片内容相符。</p>
+        </div>
+      </div>
+      <div class="note-grid">
+        <div>
+          <h3>兼容入口保留哪些设置？</h3>
+          <p>可转换系统指令、文本、函数声明、函数调用与结果，以及 <code>temperature</code>、<code>topP</code>、<code>maxOutputTokens</code>。当前未映射 <code>topK</code>、<code>thinkingConfig</code> 和 <code>responseSchema</code>。</p>
+        </div>
+        <div>
+          <h3>流式输出和计数有何差异？</h3>
+          <p><code>streamGenerateContent</code> 收集上游片段，在 <code>[DONE]</code> 时合并发送。<code>countTokens</code> 在本地估算。项目默认请求体上限为 32 MiB，内联图片要计入 Base64 编码增加的体积。</p>
+        </div>
+      </div>
+      <p class="footnote">本地模拟覆盖 2 个入口 × 2 款模型 × 2 种 Google 图片字段 × 2 种文字条件，共 16 组。模拟用于核对转发内容，未计入 30 次真实请求。</p>
+      <p class="source">代码定位　<code>gemini/types.go:17</code>、<code>gemini/handler.go:268, 344, 452, 610</code> 和 <code>proxy/handler.go:126, 347</code>。另见<a href="direct-mode-request-headers.html#gemini">Direct 模式的 Gemini 请求头说明</a>。</p>
+    </section>
+
+    <section id="log" aria-labelledby="log-h">
+      <div class="section-head">
+        <h2 id="log-h"><span class="number">05</span>请求明细</h2>
+        <span class="label">DIRECT &nbsp; / &nbsp; 2026.12.29</span>
+      </div>
+      <div class="log-info">
+        <p>30 次请求中，12 次满足测试要求，另有 3 次返回 200 但缺少 Schema 必填字段。15 次成功响应共报告 <strong>7,465 tokens</strong>，其中输入 6,467，输出 998。未返回用量的请求标为“—”。</p>
+        <div>
+          <div class="label">HTTP 状态分布 · 共 30 次</div>
+          <div class="bar" aria-hidden="true"><i style="--bar:var(--good);--n:15"></i><i style="--bar:var(--signal);--n:11"></i><i style="--bar:#77766b;--n:4"></i></div>
+          <div class="legend"><span style="--bar:var(--good)">200 × 15</span><span style="--bar:var(--signal)">400 × 11</span><span style="--bar:#77766b">404 × 4</span></div>
+        </div>
+      </div>
+      <p class="small">A 轮测四款模型的流式文本，并对 Helium 加测 6 项，输出上限 256 tokens。B 轮让 Neon 和 Carbon 各做 5 项相同测试，上限 768 tokens。前两轮经本地 Chat 入口。C 轮直接向 Copilot 上游发送图片请求，上限 768 tokens。</p>
+      <div class="filters" hidden>
+        <select id="model-filter" aria-label="按模型筛选">
+          <option value="">全部模型</option><option>Neon</option><option>Carbon</option><option>Helium</option><option>Hydrogen</option>
+        </select>
+        <select id="status-filter" aria-label="按结果筛选">
+          <option value="">全部结果</option><option value="pass">符合预期</option><option value="schema">Schema 未生效</option><option value="200">HTTP 200</option><option value="400">HTTP 400</option><option value="404">HTTP 404</option>
+        </select>
+        <select id="round-filter" aria-label="按轮次筛选">
+          <option value="">全部轮次</option><option value="A">A 轮 · 基础能力</option><option value="B">B 轮 · 双模型对照</option><option value="C">C 轮 · 图片传输</option>
+        </select>
+        <button class="reset" type="button">重置</button>
+        <output id="count" aria-live="polite"></output>
+        <button class="save" type="button">导出所选 CSV ↓</button>
+      </div>
+      <div class="scroll log" role="region" tabindex="0" aria-label="脱敏请求记录，可滚动查看">
+        <table>
+          <thead><tr><th scope="col">编号</th><th scope="col">模型</th><th scope="col">任务 / 传法</th><th scope="col">HTTP</th><th scope="col">耗时 (ms)</th><th scope="col">Tokens</th><th scope="col">观察结果</th></tr></thead>
+          <tbody>
+            <tr data-round="A" data-model="Helium" data-status="200" data-pass="1"><th scope="row">A01</th><td>Helium</td><td>流式文本</td><td>200</td><td>3920</td><td>147</td><td>31,32,33,34,35,36 · stop</td></tr>
+            <tr data-round="A" data-model="Carbon" data-status="200" data-pass="1"><th scope="row">A02</th><td>Carbon</td><td>流式文本</td><td>200</td><td>4200</td><td>79</td><td>31,32,33,34,35,36 · stop</td></tr>
+            <tr data-round="A" data-model="Neon" data-status="200" data-pass="1"><th scope="row">A03</th><td>Neon</td><td>流式文本</td><td>200</td><td>3980</td><td>317</td><td>31,32,33,34,35,36 · length</td></tr>
+            <tr data-round="A" data-model="Hydrogen" data-status="200" data-pass="1"><th scope="row">A04</th><td>Hydrogen</td><td>流式文本</td><td>200</td><td>1700</td><td>158</td><td>31,32,33,34,35,36 · stop</td></tr>
+            <tr data-round="A" data-model="Helium" data-status="200" data-pass="0"><th scope="row">A05</th><td>Helium</td><td>严格 JSON Schema</td><td>200</td><td>2470</td><td>50</td><td>缺少必填字段 · {}</td></tr>
+            <tr data-round="A" data-model="Helium" data-status="200" data-pass="1"><th scope="row">A06</th><td>Helium</td><td>并行函数调用</td><td>200</td><td>2950</td><td>166</td><td>同轮调用两次 · P49、R72</td></tr>
+            <tr data-round="A" data-model="Helium" data-status="200" data-pass="1"><th scope="row">A07</th><td>Helium</td><td>PNG · image_url</td><td>200</td><td>3930</td><td>1265</td><td>蓝方形、红圆形、绿三角形</td></tr>
+            <tr data-round="A" data-model="Helium" data-status="400" data-pass="0"><th scope="row">A08</th><td>Helium</td><td>PDF · file.file_data</td><td>400</td><td>410</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="A" data-model="Helium" data-status="400" data-pass="0"><th scope="row">A09</th><td>Helium</td><td>WAV · input_audio</td><td>400</td><td>1740</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="A" data-model="Helium" data-status="400" data-pass="0"><th scope="row">A10</th><td>Helium</td><td>PDF · image_url</td><td>400</td><td>1110</td><td>—</td><td>无法读取请求体</td></tr>
+            <tr data-round="B" data-model="Neon" data-status="200" data-pass="0"><th scope="row">B01</th><td>Neon</td><td>严格 JSON Schema</td><td>200</td><td>3380</td><td>88</td><td>缺少必填字段 · {}</td></tr>
+            <tr data-round="B" data-model="Carbon" data-status="200" data-pass="0"><th scope="row">B02</th><td>Carbon</td><td>严格 JSON Schema</td><td>200</td><td>5690</td><td>55</td><td>缺少必填字段 · 代码块中的 {}</td></tr>
+            <tr data-round="B" data-model="Carbon" data-status="200" data-pass="1"><th scope="row">B03</th><td>Carbon</td><td>并行函数调用</td><td>200</td><td>4250</td><td>166</td><td>同轮调用两次 · P49、R72</td></tr>
+            <tr data-round="B" data-model="Neon" data-status="200" data-pass="1"><th scope="row">B04</th><td>Neon</td><td>并行函数调用</td><td>200</td><td>3560</td><td>218</td><td>同轮调用两次 · P49、R72</td></tr>
+            <tr data-round="B" data-model="Neon" data-status="200" data-pass="1"><th scope="row">B05</th><td>Neon</td><td>PNG · image_url</td><td>200</td><td>2610</td><td>1208</td><td>蓝方形、红圆形、绿三角形</td></tr>
+            <tr data-round="B" data-model="Carbon" data-status="200" data-pass="1"><th scope="row">B06</th><td>Carbon</td><td>PNG · image_url</td><td>200</td><td>3200</td><td>1138</td><td>蓝方形、红圆形、绿三角形</td></tr>
+            <tr data-round="B" data-model="Carbon" data-status="400" data-pass="0"><th scope="row">B07</th><td>Carbon</td><td>PDF · file.file_data</td><td>400</td><td>350</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="B" data-model="Neon" data-status="400" data-pass="0"><th scope="row">B08</th><td>Neon</td><td>PDF · file.file_data</td><td>400</td><td>380</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="B" data-model="Neon" data-status="400" data-pass="0"><th scope="row">B09</th><td>Neon</td><td>WAV · input_audio</td><td>400</td><td>830</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="B" data-model="Carbon" data-status="400" data-pass="0"><th scope="row">B10</th><td>Carbon</td><td>WAV · input_audio</td><td>400</td><td>460</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="C" data-model="Neon" data-status="200" data-pass="1"><th scope="row">C01</th><td>Neon</td><td>Chat · image_url</td><td>200</td><td>4872</td><td>1237</td><td>Testing|3 · 字和数量均正确</td></tr>
+            <tr data-round="C" data-model="Carbon" data-status="200" data-pass="1"><th scope="row">C02</th><td>Carbon</td><td>Chat · image_url</td><td>200</td><td>4982</td><td>1173</td><td>Testing|3 · 字和数量均正确</td></tr>
+            <tr data-round="C" data-model="Neon" data-status="404" data-pass="0"><th scope="row">C03</th><td>Neon</td><td>generateContent · inlineData</td><td>404</td><td>427</td><td>—</td><td>Copilot 无此路径</td></tr>
+            <tr data-round="C" data-model="Carbon" data-status="404" data-pass="0"><th scope="row">C04</th><td>Carbon</td><td>generateContent · inlineData</td><td>404</td><td>669</td><td>—</td><td>Copilot 无此路径</td></tr>
+            <tr data-round="C" data-model="Neon" data-status="404" data-pass="0"><th scope="row">C05</th><td>Neon</td><td>generateContent · fileData</td><td>404</td><td>395</td><td>—</td><td>Copilot 无此路径</td></tr>
+            <tr data-round="C" data-model="Carbon" data-status="404" data-pass="0"><th scope="row">C06</th><td>Carbon</td><td>generateContent · fileData</td><td>404</td><td>342</td><td>—</td><td>Copilot 无此路径</td></tr>
+            <tr data-round="C" data-model="Neon" data-status="400" data-pass="0"><th scope="row">C07</th><td>Neon</td><td>Chat · inlineData</td><td>400</td><td>426</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="C" data-model="Carbon" data-status="400" data-pass="0"><th scope="row">C08</th><td>Carbon</td><td>Chat · inlineData</td><td>400</td><td>477</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="C" data-model="Neon" data-status="400" data-pass="0"><th scope="row">C09</th><td>Neon</td><td>Chat · fileData</td><td>400</td><td>353</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+            <tr data-round="C" data-model="Carbon" data-status="400" data-pass="0"><th scope="row">C10</th><td>Carbon</td><td>Chat · fileData</td><td>400</td><td>355</td><td>—</td><td>仅接受 image_url 或 text</td></tr>
+          </tbody>
+        </table>
+        <p class="small" id="empty" hidden>没有符合条件的请求。请更改筛选条件或点击“重置”。</p>
+      </div>
+      <p class="footnote">耗时为单次请求的总耗时。A、B 轮从秒换算为毫秒，精度为 10 毫秒。A 轮流式文本使用 <code>low</code>，其他 6 项使用 <code>minimal</code>。B、C 轮的 Chat 请求使用 <code>low</code>。任务组合与预算不同，样本量也有限，不宜据此对模型的速度或可靠性排名。</p>
+    </section>
+  </main>
+  <footer>
+    <a href="index.html">← 返回文档导航</a>
+    <span class="label">COPILOT2API &nbsp; / &nbsp; GEMINI</span>
+    <a href="#top">回到顶部 ↑</a>
+  </footer>
+</div>
+<script>
+(() => {
+  const links = Array.from(document.querySelectorAll('.toc a'));
+  const sections = links.map(link => document.querySelector(link.hash));
+  function markSection() {
+    let current = 0;
+    sections.forEach((section, index) => {
+      if (section.getBoundingClientRect().top <= 100) current = index;
+    });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 1) {
+      current = links.length - 1;
+    }
+    links.forEach((link, index) => {
+      if (index === current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', markSection, {passive:true});
+  window.addEventListener('resize', markSection);
+  markSection();
+
+  const modes = document.querySelector('.modes');
+  const buttons = Array.from(modes.querySelectorAll('button'));
+  function showExample(active) {
+    buttons.forEach(button => {
+      button.setAttribute('aria-pressed', String(button === active));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = button !== active;
+    });
+  }
+  buttons.forEach(button => button.addEventListener('click', () => showExample(button)));
+  showExample(buttons[0]);
+  modes.hidden = false;
+
+  const filters = document.querySelector('.filters');
+  const model = document.getElementById('model-filter');
+  const status = document.getElementById('status-filter');
+  const round = document.getElementById('round-filter');
+  const save = filters.querySelector('.save');
+  const table = document.querySelector('.log table');
+  const rows = Array.from(table.tBodies[0].rows);
+  function filterRows() {
+    let count = 0;
+    for (const row of rows) {
+      const data = row.dataset;
+      const match = !status.value || status.value === data.status
+        || (status.value === 'pass' && data.pass === '1')
+        || (status.value === 'schema' && data.status === '200' && data.pass === '0');
+      row.hidden = !(match && (!model.value || data.model === model.value)
+        && (!round.value || data.round === round.value));
+      if (!row.hidden) count++;
+    }
+    document.getElementById('count').textContent = count + ' / ' + rows.length + ' 条';
+    document.getElementById('empty').hidden = count !== 0;
+    save.disabled = count === 0;
+    table.parentElement.scrollTop = 0;
+  }
+  filters.addEventListener('change', filterRows);
+  filters.querySelector('.reset').addEventListener('click', () => {
+    model.value = status.value = round.value = '';
+    filterRows();
+  });
+  save.addEventListener('click', () => {
+    const selected = [table.tHead.rows[0], ...rows.filter(row => !row.hidden)];
+    const csv = selected.map(row => Array.from(row.cells, cell => {
+      let text = cell.textContent.trim();
+      if (/^[=+\-@]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    }).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff', csv], {type:'text/csv;charset=utf-8'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'gemini-direct-2026-12-29.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  filters.hidden = false;
+  filterRows();
+
+  const printButton = document.querySelector('.print');
+  printButton.addEventListener('click', () => window.print());
+  printButton.hidden = false;
+  let collapsed = [];
+  window.addEventListener('beforeprint', () => {
+    collapsed = Array.from(document.querySelectorAll('details:not([open])'));
+    collapsed.forEach(detail => { detail.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    collapsed.forEach(detail => { detail.open = false; });
+  });
+})();
+</script>
+</body>
+</html>
