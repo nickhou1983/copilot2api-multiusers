@@ -43,7 +43,7 @@
 
 ### 文档
 
-- 在文档导航中新增[《Gemini 模型能力与多模态实测》](docs/gemini-capability-report.html)，对照 Google 原生 API 与 Copilot 上 Neon、Carbon 的实测结果，说明代理转换时的限制。
+- 在文档导航中新增[《Gemini 模型能力与多模态实测》](docs/gemini-capability-report.html)，对照 Google 原生 API 和 Copilot 的 36 次请求，重点比较 Neon、Carbon 对音频、MP4 原片及视频抽帧的处理，说明代理转换时的限制。
 - 新增 `docs/gpt63-astra-capability-report.html`（TD-2624，12 页 16:9 HTML 音视频理解专项实测报告）并更新 `docs/index.html` 文档导航：对比 OpenAI 原生与 GitHub Copilot `gpt-6.3-astra` 的音频理解（`input_audio`）和视频理解（`video_read`）能力边界，核验 6 种内联音频格式与 1,200 input tok/分钟计费倍率，收录两则真实 `.m4a` 音频盲测（前景键鼠噪音下的游戏剧情溯源与 48kHz 键盘敲击声学边界）及 `21 MiB` `1080p@60fps` 动画的 `video_read` Server / Client 双模式 6 轮变速抽帧实录（总包体 `2.81 MiB`，缓存命中率 `95.8%`），并梳理 `/files` 404 探测、字节级 `32 MiB` 请求体硬上限、`uploads.github.com` 图床音视频白名单拦截、WebSocket 增量续传与 VS Code / Copilot App 客户端源码现状。
 - 为接入指南新增运行注意事项附录，说明账户并发、会话头保留、企业出口地域要求、每账户用量管理及 Claude Code 类客户端的遥测与隐私注意事项；引用官方数据使用文档，区分运维建议与未经证实的风控说法，并更新导航摘要。
 - 在接入指南的请求头画像页补充 `X-Interaction-Id`、`x-session-affinity`、`X-Session-Id` 的共同透传规则，明确 Direct 与 Exchange 均适用，且不参与代理内部的账号选择。
