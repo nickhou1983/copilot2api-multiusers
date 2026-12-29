@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="对照 Google 原生 API 和 GitHub Copilot 上的 Gemini。查看 Neon、Carbon 的图片、WAV、MP3、MP4 原片和视频抽帧测试，以及四款模型共 36 次请求的记录。">
+<meta name="description" content="对照 Gemini 原生 API 与 GitHub Copilot 的图片、音频和视频数量、大小及时长限制。估算内联图片体积，查看 Neon、Carbon 等四款模型的 36 次实测记录。">
 <title>Gemini 模型能力与多模态实测 · Copilot2API</title>
 <style>
   :root {
@@ -48,7 +48,7 @@
   .sample svg { display:block; width:100%; height:auto; font-family:var(--mono) }
   .sample figcaption { padding-top:12px; font-size:13px; color:var(--soft) }
   .sample figcaption b { font-weight:600; color:var(--good) }
-  .toc { position:sticky; z-index:5; top:0; border-top:2px solid var(--ink); border-bottom:1px solid var(--line); background:var(--paper); display:flex; align-items:center; gap:clamp(16px,3vw,47px); overflow:auto; scrollbar-width:thin }
+  .toc { position:sticky; z-index:5; top:0; border-top:2px solid var(--ink); border-bottom:1px solid var(--line); background:var(--paper); display:flex; align-items:center; gap:clamp(16px,2.35vw,36px); overflow:auto; scrollbar-width:thin }
   .toc a { display:inline-flex; align-items:baseline; text-decoration:none; font-size:15px; font-weight:600; padding:15px 0 13px; border-bottom:3px solid transparent; white-space:nowrap }
   .toc a span:first-child { color:var(--accent); font:12px var(--mono); margin-right:8px }
   .toc a[aria-current] { border-color:var(--signal) }
@@ -114,6 +114,22 @@
   #media .note-grid { margin-top:18px }
   #media .section-head a { font-size:14px; color:var(--accent) }
   #media .callout code { overflow-wrap:anywhere }
+  .limits { border-top:1px solid var(--ink); table-layout:fixed }
+  .limits th:first-child { width:14% }
+  .limits td,.limits th { vertical-align:top }
+  .limits td { color:var(--soft) }
+  .limits strong { color:var(--ink) }
+  .estimate { display:grid; grid-template-columns:1fr 1fr; gap:5%; padding:22px 26px; background:var(--wash); margin-top:22px }
+  .estimate label { font-size:14px; font-weight:600 }
+  .estimate label span { font:600 14px var(--mono) }
+  .estimate input { width:100%; margin:3px 0 6px; display:block; accent-color:var(--accent); cursor:pointer; height:24px }
+  .estimate output { display:block; margin:6px 0; font:600 clamp(18px,2vw,26px)/1.4 var(--mono); letter-spacing:-.05em }
+  .estimate .track { height:9px; background:#cecebf; margin:10px 0; overflow:hidden }
+  .estimate .track i { display:block; height:100%; background:currentColor }
+  .estimate .reading { color:var(--good) }
+  .estimate .reading.over { color:var(--bad) }
+  .estimate .reading p { font-size:14px }
+  #limits h3 { margin:26px 0 8px }
   .example + .example { margin-top:20px }
   .modes:not([hidden]) + div .example { margin-top:0 }
   .note-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:5%; row-gap:22px; margin:27px 0 0 }
@@ -177,7 +193,7 @@
   @media screen and (max-width:960px) {
     .wrap { width:93% }
     .hero { gap:3% }
-    .toc { gap:23px }
+    .toc { gap:17px }
     .toc a { font-size:14px }
     .toc .print { display:none }
     .mast .label { font-size:11px }
@@ -209,6 +225,15 @@
     .frames { gap:7px }
     .frames time { font-size:11px }
     .filmstrip code { font-size:13px }
+    .limits,.limits tbody,.limits th[scope=row],.limits td { display:block; width:100% }
+    .limits thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    .limits tr { display:grid; grid-template-columns:1fr; border-bottom:1px solid var(--line) }
+    .limits th[scope=row] { background:var(--wash); padding:7px 10px; font-size:15px }
+    .limits td { padding:9px 10px; border-bottom:0; font-size:14px }
+    .limits td::before { display:block; margin-bottom:3px; font-size:12px; font-weight:600; color:var(--accent) }
+    .limits td:nth-child(2)::before { content:"Google Gemini API" }
+    .limits td:nth-child(3)::before { content:"GitHub Copilot · Chat" }
+    .estimate { grid-template-columns:1fr; gap:12px; padding:16px }
     .label { font-size:11px }
     section { padding:34px 0 }
     .section-head { gap:9px; margin-bottom:16px }
@@ -251,7 +276,7 @@
     footer { font-size:13px }
     summary { font-size:15px }
   }
-  @media screen and (max-width:400px) {
+  @media screen and (max-width:460px) {
     .toc a .full { display:none }
   }
   @media screen and (max-width:370px) {
@@ -295,7 +320,10 @@
     .matrix th:first-child,.log td:last-child { min-width:0 }
     .log thead th,th { position:static!important }
     .log tr[hidden] { display:table-row!important }
-    #inputs,#media,#models,#models details:first-of-type,#routes,#log { break-before:page }
+    #inputs,#media,#limits,#models,#models details:first-of-type,#routes,#log { break-before:page }
+    .estimate { display:none }
+    #limits .source,#limits .footnote,#limits .small { font-size:9pt }
+    #limits .limits td,#limits .limits th { font-size:9.5pt; line-height:1.6; padding:10px 8px }
     .matrix td,.matrix th { padding-block:4px }
     #media .section-head a { display:none }
     #media .note-grid p,#media .callout p { font-size:10pt }
@@ -381,9 +409,10 @@
       <a href="#matrix"><span>01</span>实测<span class="full">矩阵</span></a>
       <a href="#inputs"><span>02</span>图片<span class="full">传输</span></a>
       <a href="#media"><span>03</span>音视频</a>
-      <a href="#models"><span>04</span>模型<span class="full">规格</span></a>
-      <a href="#routes"><span>05</span><span class="full">代理</span>接入</a>
-      <a href="#log"><span>06</span><span class="full">请求</span>明细</a>
+      <a href="#limits"><span>04</span><span class="full">数量与</span>容量</a>
+      <a href="#models"><span>05</span>模型<span class="full">规格</span></a>
+      <a href="#routes"><span>06</span><span class="full">代理</span>接入</a>
+      <a href="#log"><span>07</span><span class="full">请求</span>明细</a>
       <button class="print" type="button" hidden><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 6V2h10v4M5 14H2V6h16v8h-3M5 11h10v7H5zm9-2.5h1.5"/></svg>打印报告</button>
     </nav>
 
@@ -534,9 +563,66 @@
       </div>
     </section>
 
+    <section id="limits" aria-labelledby="limits-h">
+      <div class="section-head">
+        <h2 id="limits-h"><span class="number">04</span>媒体数量与容量</h2>
+        <span class="label">单次请求 &nbsp; / &nbsp; 2026.12.29</span>
+      </div>
+      <p class="section-intro">Google 原生 API 每次最多接收 3,600 张图片，Copilot 的四款 Gemini 均声明最多 10 张。音频和视频在 Copilot Chat 的测试中连单个文件也未通过类型校验，因此无法测出可用的数量、大小或时长上限。</p>
+      <table class="limits" aria-label="Google Gemini API 和 GitHub Copilot Chat 的媒体输入限制">
+        <thead><tr><th scope="col">限制项目</th><th scope="col">Google Gemini API · 官方文档</th><th scope="col">GitHub Copilot · 模型清单与 Chat 实测</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row">图片</th>
+            <td><strong>最多 3,600 张。</strong>图片指南未单列每张的字节上限，大小还受传输方式和上下文限制。</td>
+            <td><strong>最多 10 张，每张 3 MiB</strong>（3,145,728 字节）。Neon 和 Carbon 实测一次读对 3 张 PNG。未测 10 张或单图大小的临界值。</td>
+          </tr>
+          <tr>
+            <th scope="row">音频</th>
+            <td><strong>不单独限制文件个数，合计最长 9.5 小时。</strong>每秒约 32 tokens。多段音频、文字与输出共享上下文，实际可用时长可能更短。</td>
+            <td><strong>模型清单未列出音频上限。</strong>每次只传 1 个文件。WAV 约 66.6 KiB，MP3 约 17.3 KiB，使用 <code>input_audio</code> 均返回 400。</td>
+          </tr>
+          <tr>
+            <th scope="row">视频</th>
+            <td><strong>可在同一请求中传多段。</strong>Google 在公开 YouTube 链接小节列出 Gemini 2.5 及以后每次最多 10 个视频。1M 上下文低分辨率约容纳 3 小时，高分辨率约 1 小时，多段共享。</td>
+            <td><strong>模型清单未列出视频上限。</strong>1 个 3 秒的 MP4 约 25.7 KiB，使用 <code>video_url</code> 返回 400。<a href="#media">本地抽帧后</a>每帧按 1 张图片计，音轨不会随图片传入。</td>
+          </tr>
+          <tr>
+            <th scope="row">内联总量</th>
+            <td><strong>通用上限 100 MB／请求。</strong>所有内联媒体编码后的数据、提示词和其他字段合计。部分媒体指南仍写 20 MB，这里采用更新日志和文件输入对照表的数值。</td>
+            <td><strong>Copilot2API 默认 32 MiB／请求。</strong>这是本地代理对完整请求体的限制，Chat 入口超限会返回 413。Gemini 上游的独立总量上限未实测。</td>
+          </tr>
+          <tr>
+            <th scope="row">文件引用</th>
+            <td><strong>Files API 每文件 2 GB</strong>，每项目 20 GB，保留 48 小时。普通外部 HTTPS 地址每文件 15 MB。上传成功后仍需满足输入时长和上下文限制。</td>
+            <td>本次未验证 Copilot 的外链文件大小。Chat 拒绝了 Google 的 <code>fileData</code> 内容块，本地 Gemini 兼容入口会忽略这个字段。</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="footnote">Copilot 的图片上限取自 <code>/v1/models</code> 的 <code>capabilities.limits.vision</code>，对应 <code>max_prompt_images</code> 和 <code>max_prompt_image_size</code>。单图按编码前还是编码后计，清单未注明。Google 的 MB、GB 沿用文档单位，1 MiB = 1,048,576 字节。</p>
+      <h3>为什么 10 张图片可能装不进一次请求？</h3>
+      <p class="small">假设原图每张 3 MiB，转成 Base64 后每张占 4 MiB。8 张就占满 32 MiB，连 JSON 和提示词都放不下。若想一次内联 10 张，原图平均大小必须<strong>低于 2.4 MiB</strong>，还要为历史消息等内容留出空间。</p>
+      <div class="estimate" id="estimate" role="group" aria-label="估算图片转成 Base64 后占用的请求体大小" hidden>
+        <div>
+          <label class="flex" for="picture-count">图片数量<span id="count-label"></span></label>
+          <input id="picture-count" type="range" min="1" max="10" value="10">
+          <label class="flex" for="picture-size">每张原图大小<span id="size-label"></span></label>
+          <input id="picture-size" type="range" min="0.1" max="3" step="0.1" value="3">
+        </div>
+        <div class="reading">
+          <span class="label">BASE64 体积 / 代理默认上限</span>
+          <output for="picture-count picture-size" id="encoded-size"></output>
+          <div class="track" aria-hidden="true"><i></i></div>
+          <p id="size-result" aria-live="polite"></p>
+        </div>
+      </div>
+      <p class="footnote">估算只计算图片的 Base64 字节数，每张按 <code>4 × ceil(原始字节数 / 3)</code> 计算。即使总量未超限，也要满足单图和上下文要求。调整本地 <code>COPILOT2API_MAX_REQUEST_BODY_MB</code> 只改变代理限制。</p>
+      <p class="source">Google 官方资料　<a href="https://aistudio.google.com/docs/image-understanding#file-limit">图片数</a>　·　<a href="https://aistudio.google.com/docs/audio?generate-content=true#technical-details">音频个数和总时长</a>　·　<a href="https://aistudio.google.com/docs/video-understanding#youtube">YouTube 数量</a>　·　<a href="https://aistudio.google.com/docs/video-understanding#technical-details-video">视频时长</a>　·　<a href="https://aistudio.google.com/docs/file-input-methods#method-comparison">文件输入对照表</a>　·　<a href="https://aistudio.google.com/docs/changelog#01-08-2026">20 MB 调整为 100 MB</a></p>
+    </section>
+
     <section id="models" aria-labelledby="models-h">
       <div class="section-head">
-        <h2 id="models-h"><span class="number">04</span>模型规格与原生能力</h2>
+        <h2 id="models-h"><span class="number">05</span>模型规格与原生能力</h2>
         <span class="label">COPILOT &nbsp; / &nbsp; GET /models · 2026.12.29</span>
       </div>
       <p class="section-intro">受测账号的 38 条模型记录中有 4 款 Gemini，声明的推理端点均为 <code>/chat/completions</code>。下表的 token 上限和推理档位来自这份清单，适用场景参考 Google 对各模型的定位。</p>
@@ -559,7 +645,7 @@
         </div>
         <div>
           <h3>为什么清单里有 PDF，实测却失败？</h3>
-          <p>Copilot 视觉字段列出 JPEG、PNG、WebP、HEIC、HEIF 和 PDF，最多 10 张，每张 3 MiB。但三款受测模型都拒绝了 PDF 的 <code>file</code> 内容块。Helium 把 PDF 放进 <code>image_url</code> 也返回了 400。清单里的 MIME 类型不足以确定可用的传法。</p>
+          <p>Copilot 视觉字段列出 JPEG、PNG、WebP、HEIC、HEIF 和 PDF。三款受测模型都拒绝了 PDF 的 <code>file</code> 内容块。Helium 把 PDF 放进 <code>image_url</code> 也返回了 400。<a href="#limits">图片的数量与容量限制</a>不能直接套用到 PDF。</p>
         </div>
         <div>
           <h3>工具和结构化输出能用到哪一步？</h3>
@@ -616,7 +702,7 @@
 
     <section id="routes" aria-labelledby="routes-h">
       <div class="section-head">
-        <h2 id="routes-h"><span class="number">05</span>通过 Copilot2API 接入</h2>
+        <h2 id="routes-h"><span class="number">06</span>通过 Copilot2API 接入</h2>
         <span class="label">本地代码与模拟验证 &nbsp; / &nbsp; 07e9b10</span>
       </div>
       <p class="section-intro">在当前版本中给 Neon 或 Carbon 发图，建议用 Chat Completions 入口，把图片编码成图 2 所示的 Data URL。两个本地入口都可以请求 Gemini 模型，但处理附件的方式不同。</p>
@@ -654,7 +740,7 @@
 
     <section id="log" aria-labelledby="log-h">
       <div class="section-head">
-        <h2 id="log-h"><span class="number">06</span>请求明细</h2>
+        <h2 id="log-h"><span class="number">07</span>请求明细</h2>
         <span class="label">DIRECT &nbsp; / &nbsp; 2026.12.29</span>
       </div>
       <div class="log-info">
@@ -765,6 +851,30 @@
   buttons.forEach(button => button.addEventListener('click', () => showExample(button)));
   showExample(buttons[0]);
   modes.hidden = false;
+
+  const estimate = document.getElementById('estimate');
+  const quantity = document.getElementById('picture-count');
+  const pictureSize = document.getElementById('picture-size');
+  function estimateImages() {
+    const mib = 1024 * 1024;
+    const bytes = Math.round(pictureSize.valueAsNumber * mib);
+    const encoded = quantity.valueAsNumber * 4 * Math.ceil(bytes / 3) / mib;
+    const limit = 32;
+    const remaining = limit - encoded;
+    const format = value => Number(value.toFixed(2)) + ' MiB';
+    document.getElementById('count-label').textContent = quantity.value + ' 张';
+    document.getElementById('size-label').textContent = pictureSize.value + ' MiB';
+    document.getElementById('encoded-size').value = format(encoded) + ' / ' + format(limit);
+    estimate.querySelector('.track i').style.width = Math.min(100, encoded / limit * 100) + '%';
+    estimate.querySelector('.reading').classList.toggle('over', remaining <= 0);
+    document.getElementById('size-result').textContent = remaining > 0
+      ? '约剩 ' + format(remaining) + ' 可用于消息、JSON 和其他字段。'
+      : remaining > -0.005 ? '图片已占满请求体，需减少张数或压缩图片。'
+      : '仅图片就超出约 ' + format(-remaining) + '，需减少张数或压缩图片。';
+  }
+  estimate.addEventListener('input', estimateImages);
+  estimateImages();
+  estimate.hidden = false;
 
   const filters = document.querySelector('.filters');
   const model = document.getElementById('model-filter');
