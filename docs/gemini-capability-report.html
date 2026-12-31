@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="对照 Gemini 原生 API 与 GitHub Copilot 的图片、音频和视频数量、大小及时长限制。估算内联图片体积，查看 Neon、Carbon 等四款模型的 36 次实测记录。">
+<meta name="description" content="对比 GitHub Copilot 与 Google 原生 Gemini API 在模型规格、长输出、图片、音视频、PDF、结构化输出与工具调用上的差异。含四款模型的 36 条 Copilot 请求记录和图片容量估算器。">
 <title>Gemini 模型能力与多模态实测 · Copilot2API</title>
 <style>
   :root {
@@ -114,11 +114,16 @@
   #media .note-grid { margin-top:18px }
   #media .section-head a { font-size:14px; color:var(--accent) }
   #media .callout code { overflow-wrap:anywhere }
-  .limits { border-top:1px solid var(--ink); table-layout:fixed }
-  .limits th:first-child { width:14% }
-  .limits td,.limits th { vertical-align:top }
-  .limits td { color:var(--soft) }
-  .limits strong { color:var(--ink) }
+  .comparison { border-top:1px solid var(--ink); table-layout:fixed }
+  .comparison th:first-child { width:14% }
+  .comparison td,.comparison th { vertical-align:top }
+  .comparison td { color:var(--soft) }
+  .comparison strong { color:var(--ink) }
+  #overview .comparison th:nth-child(2) { width:36% }
+  #overview th a { text-decoration-color:var(--signal) }
+  #overview .section-intro { max-width:72em }
+  #overview .source { display:flex; flex-wrap:wrap; column-gap:20px; row-gap:4px }
+  #overview .source a { white-space:nowrap }
   .estimate { display:grid; grid-template-columns:1fr 1fr; gap:5%; padding:22px 26px; background:var(--wash); margin-top:22px }
   .estimate label { font-size:14px; font-weight:600 }
   .estimate label span { font:600 14px var(--mono) }
@@ -190,10 +195,13 @@
   [hidden] { display:none!important }
 </style>
 <style>
+  @media screen and (max-width:1060px) {
+    .toc { gap:16px }
+  }
   @media screen and (max-width:960px) {
     .wrap { width:93% }
     .hero { gap:3% }
-    .toc { gap:17px }
+    .toc { justify-content:space-between; gap:8px }
     .toc a { font-size:14px }
     .toc .print { display:none }
     .mast .label { font-size:11px }
@@ -225,14 +233,14 @@
     .frames { gap:7px }
     .frames time { font-size:11px }
     .filmstrip code { font-size:13px }
-    .limits,.limits tbody,.limits th[scope=row],.limits td { display:block; width:100% }
-    .limits thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-    .limits tr { display:grid; grid-template-columns:1fr; border-bottom:1px solid var(--line) }
-    .limits th[scope=row] { background:var(--wash); padding:7px 10px; font-size:15px }
-    .limits td { padding:9px 10px; border-bottom:0; font-size:14px }
-    .limits td::before { display:block; margin-bottom:3px; font-size:12px; font-weight:600; color:var(--accent) }
-    .limits td:nth-child(2)::before { content:"Google Gemini API" }
-    .limits td:nth-child(3)::before { content:"GitHub Copilot · Chat" }
+    .comparison,.comparison tbody,.comparison th[scope=row],.comparison td { display:block; width:100% }
+    .comparison thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    .comparison tr { display:grid; grid-template-columns:1fr; border-bottom:1px solid var(--line) }
+    .comparison th[scope=row] { background:var(--wash); padding:7px 10px; font-size:15px }
+    .comparison td { padding:9px 10px; border-bottom:0; font-size:14px }
+    .comparison td::before { display:block; margin-bottom:3px; font-size:12px; font-weight:600; color:var(--accent) }
+    .comparison td:nth-child(2)::before { content:"Google Gemini API" }
+    .comparison td:nth-child(3)::before { content:"GitHub Copilot · Chat" }
     .estimate { grid-template-columns:1fr; gap:12px; padding:16px }
     .label { font-size:11px }
     section { padding:34px 0 }
@@ -276,7 +284,7 @@
     footer { font-size:13px }
     summary { font-size:15px }
   }
-  @media screen and (max-width:460px) {
+  @media screen and (max-width:510px) {
     .toc a .full { display:none }
   }
   @media screen and (max-width:370px) {
@@ -292,8 +300,17 @@
     .toc,.back,.filters,.modes,footer,#empty { display:none!important }
     section { padding:22px 0 }
     .section-head,h2,h3,summary { break-after:avoid }
-    .hero { padding:18px 0 }
+    .mast { padding:5px 0 10px }
+    .hero { padding:12px 0 }
+    .hero h1 { margin:6px 0 10px }
+    .hero .word { font-size:44px; margin-bottom:4px }
     .hero .lede { font-size:10pt; line-height:1.6 }
+    #overview { padding:8px 0; border-top:1px solid }
+    #overview .section-head { margin-bottom:6px; gap:6px }
+    #overview h2 { font-size:20px }
+    #overview .section-head .label { font-size:8pt }
+    #overview .section-intro,#overview .footnote,#overview .source { font-size:9pt; line-height:1.4; margin:6px 0 }
+    #overview .comparison td,#overview .comparison th { padding:5px; font-size:9pt; line-height:1.4 }
     #matrix { padding:10px 0 }
     #matrix .section-head { margin-bottom:12px }
     #matrix .footnote,#matrix .callout { margin-top:10px }
@@ -320,7 +337,7 @@
     .matrix th:first-child,.log td:last-child { min-width:0 }
     .log thead th,th { position:static!important }
     .log tr[hidden] { display:table-row!important }
-    #inputs,#media,#limits,#models,#models details:first-of-type,#routes,#log { break-before:page }
+    #matrix,#inputs,#media,#limits,#models,#models details:first-of-type,#routes,#log { break-before:page }
     .estimate { display:none }
     #limits .source,#limits .footnote,#limits .small { font-size:9pt }
     #limits .limits td,#limits .limits th { font-size:9.5pt; line-height:1.6; padding:10px 8px }
@@ -339,7 +356,7 @@
     #log .log-info,#log .section-head { margin-bottom:12px }
     #log .small,#log .log-info p,#log .footnote { font-size:9pt }
     #log .log { margin-top:12px }
-    #log .log td,#log .log th { padding:2px 4px; font-size:8pt; line-height:1.35 }
+    #log .log td,#log .log th { padding:1.5px 4px; font-size:8pt; line-height:1.3 }
     .compare table:not(.reference) td:nth-child(2) span { white-space:nowrap }
     .specs th:first-child { width:21% }
     .specs td:last-child { width:21% }
@@ -357,7 +374,7 @@
       <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden="true"><path fill="currentColor" d="M0 21 7 1h6L6 21zm9 0 7-20h6l-7 20zm9 0 7-20h5l-7 20z"/></svg>
       Copilot2API
     </a>
-    <span class="label">技术报告 &nbsp; / &nbsp; GEMINI &nbsp; / &nbsp; 2026.12.29</span>
+    <span class="label">技术报告 &nbsp; / &nbsp; GEMINI &nbsp; / &nbsp; 更新于 2026.12.31</span>
     <a class="back" href="index.html"><span aria-hidden="true">←</span> 文档导航</a>
   </header>
   <main>
@@ -365,7 +382,7 @@
       <div>
         <p class="label orange kicker">GITHUB COPILOT &nbsp; / &nbsp; DIRECT</p>
         <h1><span class="word">Gemini<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" d="M24 0Q26.5 21.5 48 24Q26.5 26.5 24 48Q21.5 26.5 0 24Q21.5 21.5 24 0Z"/></svg></span>模型能力与多模态实测</h1>
-        <p class="lede">Neon 和 Carbon 都能读图。Copilot 的 Chat 接口拒绝了本次上传的 WAV、MP3 和 MP4。把视频拆成三张图片后，两款模型都按顺序认出了图形。<a href="#media">查看音视频实测 ↓</a></p>
+        <p class="lede">通过 Copilot 调用 Neon 和 Carbon，流式文本、看图和并行函数调用都通过了测试。需要直接读取音视频、PDF 或约束 JSON 输出时，建议优先使用 Google 原生 API。<a href="#overview">查看差异 ↓</a></p>
       </div>
       <figure class="sample">
         <svg viewBox="0 0 600 300" role="img" aria-label="基础视觉样本示意图。500 × 160 像素的白底图片，从左到右分别是蓝色正方形、红色圆形和绿色三角形。">
@@ -406,6 +423,7 @@
     </div>
 
     <nav class="toc" aria-label="报告目录">
+      <a href="#overview">速查</a>
       <a href="#matrix"><span>01</span>实测<span class="full">矩阵</span></a>
       <a href="#inputs"><span>02</span>图片<span class="full">传输</span></a>
       <a href="#media"><span>03</span>音视频</a>
@@ -415,6 +433,56 @@
       <a href="#log"><span>07</span><span class="full">请求</span>明细</a>
       <button class="print" type="button" hidden><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 6V2h10v4M5 14H2V6h16v8h-3M5 11h10v7H5zm9-2.5h1.5"/></svg>打印报告</button>
     </nav>
+
+    <section id="overview" aria-labelledby="overview-h">
+      <div class="section-head">
+        <h2 id="overview-h">Copilot 与原生 Gemini 的差异</h2>
+        <span class="label">实测 2026.12.29 · 文档核对 2026.12.31</span>
+      </div>
+      <p class="section-intro">Copilot 的 Neon、Carbon、Helium 和 Hydrogen 由 Google Cloud 托管。原生能力取自 Google 文档，36 次请求均通过受测账号的 Copilot Direct 接口完成。这里比较接口能力，未对两端的回答质量做评测。</p>
+      <table class="comparison" aria-label="原生 Gemini 和 Copilot Direct 接口差异速查">
+        <thead><tr><th scope="col">对比项</th><th scope="col">Google Gemini API · 官方说明</th><th scope="col">GitHub Copilot · 模型清单与 Chat 实测</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row"><a href="#routes">调用方式</a></th>
+            <td>可用 <code>generateContent</code> 或 Interactions API，支持流式文本。</td>
+            <td>清单只列出 <code>/chat/completions</code>，<strong>四款均通过流式文本测试</strong>。Neon、Carbon 在 Copilot 上游的原生路径返回 404。</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#models">上下文与输出</a></th>
+            <td>每款各有 1,048,576 tokens 的窗口。默认思考与回答合计上限 65,536，支持长输出续写。</td>
+            <td><strong>Carbon 总窗口 1,000,000，最大输出 64,000。</strong>其余三款的这两个数值与原生窗口和默认输出一致。清单另列输入上限，未验证原生续写机制。</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#inputs">图片与文件</a></th>
+            <td>可内联字节或引用文件，支持图片、PDF 和办公文档。每次最多 3,600 张图。</td>
+            <td><strong>用 <code>image_url</code> 传图。</strong>清单列出最多 10 张、每张 3 MiB。Neon、Carbon、Helium 都能读 PNG，传 PDF 的 <code>file</code> 块均返回 400。办公文档未测。</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#media">音频与视频</a></th>
+            <td>可直接分析语音、视频画面与音轨，多段媒体共享上下文。</td>
+            <td>Neon、Carbon 的 WAV、MP3 和 MP4 原片请求均被拒绝。<strong>按顺序发送三张抽帧图可读</strong>，这种传法没有音轨，也不包含帧间动作。</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#matrix">结构化输出</a></th>
+            <td>支持用 JSON Schema 的一个子集约束输出格式。</td>
+            <td>Neon、Carbon、Helium 的三次严格 Schema 请求均为 200，<strong>均缺少必填字段</strong>。应用端应校验结构和字段值。</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#matrix">函数与工具</a></th>
+            <td>支持自定义函数，也有 Google 搜索、地图、文件搜索、网址上下文和代码执行等内置工具。</td>
+            <td>Neon、Carbon、Helium 均在一轮内<strong>返回两条函数调用指令</strong>。未执行函数，也未验证 Google 内置工具。</td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="#models">推理与缓存</a></th>
+            <td>四款可选推理档位，只支持隐式上下文缓存。</td>
+            <td>四款清单的推理档位名称与原生对应，未逐档验证。GitHub 说明使用加密缓存，最长保留 24 小时，未说明调用方能否设置时长。</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="footnote"><strong>接入提示</strong>　项目的 <a href="#routes"><code>/v1beta</code> 兼容入口</a>会把请求转换成 Chat 格式，忽略 <code>inlineData</code>、<code>fileData</code>、<code>thinkingConfig</code> 和 <code>responseSchema</code>。传图建议使用 <code>/v1/chat/completions</code>，并先核对<a href="#limits">编码后的请求大小</a>。</p>
+      <p class="source"><a href="#models">四款模型的规格与来源</a><a href="#log">36 条请求明细</a><a href="https://aistudio.google.com/docs/structured-output">Google 结构化输出</a><a href="https://docs.github.com/en/copilot/reference/ai-models/model-hosting#google-models">GitHub 托管说明</a></p>
+    </section>
 
     <section id="matrix" aria-labelledby="matrix-h">
       <div class="section-head">
@@ -438,7 +506,7 @@
           </tbody>
         </table>
       </div>
-      <p class="footnote">* Neon 给出了完整答案，但触及首轮 256 token 上限，<code>finish_reason</code> 为 <code>length</code>。Hydrogen 只参与流式文本测试。未测项目不能据此判定为不支持。</p>
+      <p class="footnote">Neon、Carbon 各测 14 次，相同项目的功能判定一致。Helium 测了 7 次，Hydrogen 只测了 1 次流式文本。未测项目无法判定是否支持。<br>* Neon 给出了完整答案，但触及首轮 256 token 上限，<code>finish_reason</code> 为 <code>length</code>。</p>
       <div class="callout">
         <strong>为什么 17 次 HTTP 200，只有 14 次符合功能预期？</strong>
         <p>严格模式要求输出 <code>{"marker_Q27":"BRONZE_8164"}</code>，字段名和枚举值只出现在 Schema 里。Neon 和 Helium 返回空对象，Carbon 返回用 Markdown 代码块包裹的空对象。三次都未通过校验。业务端仍应验证必填字段和枚举值。</p>
@@ -569,7 +637,7 @@
         <span class="label">单次请求 &nbsp; / &nbsp; 2026.12.29</span>
       </div>
       <p class="section-intro">Google 原生 API 每次最多接收 3,600 张图片，Copilot 的四款 Gemini 均声明最多 10 张。音频和视频在 Copilot Chat 的测试中连单个文件也未通过类型校验，因此无法测出可用的数量、大小或时长上限。</p>
-      <table class="limits" aria-label="Google Gemini API 和 GitHub Copilot Chat 的媒体输入限制">
+      <table class="comparison limits" aria-label="Google Gemini API 和 GitHub Copilot Chat 的媒体输入限制">
         <thead><tr><th scope="col">限制项目</th><th scope="col">Google Gemini API · 官方文档</th><th scope="col">GitHub Copilot · 模型清单与 Chat 实测</th></tr></thead>
         <tbody>
           <tr>
@@ -622,13 +690,13 @@
 
     <section id="models" aria-labelledby="models-h">
       <div class="section-head">
-        <h2 id="models-h"><span class="number">05</span>模型规格与原生能力</h2>
+        <h2 id="models-h"><span class="number">05</span>四款模型的规格差异</h2>
         <span class="label">COPILOT &nbsp; / &nbsp; GET /models · 2026.12.29</span>
       </div>
-      <p class="section-intro">受测账号的 38 条模型记录中有 4 款 Gemini，声明的推理端点均为 <code>/chat/completions</code>。下表的 token 上限和推理档位来自这份清单，适用场景参考 Google 对各模型的定位。</p>
+      <p class="section-intro">受测账号的 38 条模型记录中有 4 款 Gemini。下表列出 Copilot 声明的 token 上限。对照 Google 的 1,048,576 总窗口和 65,536 默认输出，<strong>Carbon 的总窗口少 48,576，最大输出少 1,536。</strong>点击模型名可查阅原生规格。</p>
       <div class="scroll" role="region" tabindex="0" aria-label="Copilot 模型清单，窄屏可横向滚动">
         <table class="specs">
-          <thead><tr><th scope="col">模型及 ID</th><th scope="col">适用场景</th><th scope="col">最大输入</th><th scope="col">最大输出</th><th scope="col">总窗口</th><th scope="col">推理档位</th></tr></thead>
+          <thead><tr><th scope="col">模型及 ID</th><th scope="col">适用场景</th><th scope="col">最大输入</th><th scope="col">最大输出</th><th scope="col">总窗口</th><th scope="col">双方列出的推理档位</th></tr></thead>
           <tbody>
             <tr><th scope="row"><a href="https://aistudio.google.com/docs/models/gemini-4-neon">Neon</a><code>gemini-4-neon</code></th><td>快速完成多步任务</td><td>983,040</td><td>65,536</td><td>1,048,576</td><td>low / medium / high / xhigh</td></tr>
             <tr><th scope="row"><a href="https://aistudio.google.com/docs/models/gemini-4-carbon">Carbon</a><code>gemini-4-carbon</code></th><td>复杂工程与深度推理</td><td>936,000</td><td>64,000</td><td>1,000,000</td><td>low / medium / high</td></tr>
@@ -637,11 +705,11 @@
           </tbody>
         </table>
       </div>
-      <p class="footnote"><strong>可用范围</strong>　按 <a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">GitHub 支持列表</a>，Pro+、Max、Business 和 Enterprise 均列出这四款，Pro 列出 Helium 和 Hydrogen。实际可用性还取决于客户端和组织策略。</p>
+      <p class="footnote"><strong>可用范围</strong>　按 <a href="https://docs.github.com/en/copilot/reference/ai-models/supported-models">GitHub 支持列表</a>，Pro+、Max、Business 和 Enterprise 均列出这四款，Pro 列出 Helium 和 Hydrogen。Copilot CLI 和 VS Code 列出四款，GitHub.com 未列出 Carbon。实际可用性还取决于组织策略。</p>
       <div class="note-grid">
         <div>
           <h3>原生窗口如何分配？</h3>
-          <p>Google 为四款模型提供 1,048,576 token 的共享窗口，输入、思考和回答共同占用。默认输出上限为 65,536，包含思考。<a href="https://aistudio.google.com/docs/long-decode">长输出</a>需要按协议续写。Copilot 应以表中各自的输入、输出上限为准。</p>
+          <p>原生窗口由输入、思考和回答共享。通过 <a href="https://aistudio.google.com/docs/long-decode">Long decode</a> 续写可超过默认输出上限，仍受剩余窗口约束。Copilot 另设最大输入。即使 Neon 的总窗口为 1,048,576，输入也只能按清单中的 983,040 规划。</p>
         </div>
         <div>
           <h3>为什么清单里有 PDF，实测却失败？</h3>
